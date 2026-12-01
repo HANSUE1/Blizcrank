@@ -3,9 +3,13 @@
 import express from "express";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { connect, mongoose } from "./db/index.js";
+import { connect, mongoose, models } from "./db/index.js";
+import { attachUser } from "./middleware/auth.js";
 import { catalogRoutes } from "./routes/catalogRoutes.js";
 import { productRoutes } from "./routes/productRoutes.js";
+import { authRoutes } from "./routes/authRoutes.js";
+import { orderRoutes } from "./routes/orderRoutes.js";
+import { userRoutes } from "./routes/userRoutes.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
@@ -17,8 +21,13 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use("/api", express.json({ limit: "200kb" }), attachUser(models));
+
 app.use("/api/catalog", catalogRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/users", userRoutes);
 
 // Only these paths are public. Never serve ROOT itself: it holds server code.
 app.get(["/", "/index.html"], (req, res) => res.sendFile("index.html", { root: ROOT }));
@@ -31,9 +40,15 @@ app.use((req, res) => res.status(404).json({ error: "Not found" }));
 
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  if (err.code === 11000) return res.status(409).json({ error: "A product with that name or SKU already exists." });
+  if (err.code === 11000) {
+    if (err.keyValue?.email) return res.status(409).json({ error: "An account with that email already exists." });
+    return res.status(409).json({ error: "A product with that name or SKU already exists." });
+  }
+  if (err.type === "entity.parse.failed" || err.type === "entity.too.large") {
+    return res.status(400).json({ error: "The request body is not valid JSON or is too large." });
+  }
   if (err.name === "CastError" || err.name === "ValidationError") return res.status(400).json({ error: err.message });
-  if (err.name === "VersionError") return res.status(409).json({ error: "This product changed while you were editing. Reload and try again." });
+  if (err.name === "VersionError") return res.status(409).json({ error: "This record changed while you were editing. Reload and try again." });
   if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.message });
   console.error("[server]", err);
   res.status(500).json({ error: "Something went wrong on the server." });

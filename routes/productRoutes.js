@@ -1,19 +1,12 @@
-import express, { Router } from "express";
+import { Router } from "express";
 import { listProducts, getProduct, createProduct, updateProduct, deleteProduct } from "../controllers/productController.js";
+import { requireAdmin } from "../middleware/auth.js";
 
-// shortcut: no login, so only this computer may use these routes; add authentication before deploying.
-const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
-function requireLocal(req, res, next) {
-  if (LOCAL.has(req.hostname)) return next();
-  res.status(403).json({ error: "Only available on this computer." });
-}
-
+// Reading is open (the catalog is public data); changing the catalog is admin-only.
 export const productRoutes = Router();
-
-productRoutes.use(requireLocal, express.json());
 
 productRoutes.get("/", listProducts);
 productRoutes.get("/:id", getProduct);
-productRoutes.post("/", createProduct);
-productRoutes.put("/:id", updateProduct);
-productRoutes.delete("/:id", deleteProduct);
+productRoutes.post("/", requireAdmin, createProduct);
+productRoutes.put("/:id", requireAdmin, updateProduct);
+productRoutes.delete("/:id", requireAdmin, deleteProduct);

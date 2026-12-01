@@ -1,0 +1,42 @@
+import { useState } from "react";
+import { request } from "./api.js";
+
+export default function Login({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const user = await request("/api/auth/login", "POST", { email, password });
+      if (user.role !== "admin") throw new Error("That account is not an admin.");
+      onLogin(user);
+    } catch (err) {
+      setError(err.message);
+      setPassword("");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="login">
+      <form onSubmit={submit}>
+        <h1>Blitzcrank admin</h1>
+        <p className="muted">Sign in with an admin account to manage the store.</p>
+        <label><span>Email</span>
+          <input type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+        </label>
+        <label><span>Password</span>
+          <input type="password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <p role="alert" className="bad">{error}</p>
+        <button type="submit" className="primary" disabled={busy}>Sign in</button>
+        <p className="muted"><a href="/">← Back to the store</a></p>
+      </form>
+    </main>
+  );
+}
