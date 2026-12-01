@@ -2,7 +2,8 @@
 
 A storefront for gaming laptops, PC components, peripherals and consoles. Built on the
 MERN stack: MongoDB Atlas, an Express API, a React admin page and Node.js. The storefront is plain
-JavaScript and reads the catalog from the API; product photos and look text come from `js/catalog.json`. The cart, wishlist and order history are persisted in `localStorage`.
+JavaScript and reads the catalog from the API; product photos and look text come from `js/catalog.json`.
+Accounts, orders and the catalog live in MongoDB; the cart and wishlist are persisted in `localStorage`.
 
 ## Run it
 
@@ -28,9 +29,18 @@ JavaScript and reads the catalog from the API; product photos and look text come
    ```
 
    It stops if the database already has data. `npm run seed -- --reset` deletes the products, categories, brands,
-   banners and shipping rates first, including products added on the admin page.
+   banners, shipping rates, users, carts and orders first, then seeds the demo accounts below.
 
-Then open http://localhost:3000 for the store, or http://localhost:3000/admin/ to manage products. A static file server alone will not work, because the page
+4. Sign in with a demo account:
+
+   | Account | Email | Password | Can do |
+   |---------|-------|----------|--------|
+   | Admin | `admin@blitzcrank.test` | `admin12345` | Manage products, orders and users at `/admin/` |
+   | Customer | `customer@blitzcrank.test` | `customer12345` | Shop, checkout, track orders |
+
+   Change these passwords before going live.
+
+Then open http://localhost:3000 for the store, or http://localhost:3000/admin/ to manage the shop. A static file server alone will not work, because the page
 loads its catalog from `/api/catalog`.
 
 ## Project layout
@@ -39,10 +49,11 @@ loads its catalog from `/api/catalog`.
 index.html            the storefront page
 styles.css            all styles
 js/main.js            entry point: loads catalog, wires links, search, filters, header counters
-js/store.js           shared state (products, cart, orders, wishlist) + client-side actions
+js/store.js           shared state (products, cart, wishlist, session) + client-side actions
 server.js             Express app: public files, admin page, API routes, error handling
-routes/               Express routers: /api/catalog and /api/products
+routes/               Express routers: /api/catalog, /api/products, /api/auth, /api/orders, /api/users
 controllers/          read and write MongoDB through the models
+middleware/           session cookies + requireAuth / requireAdmin guards
 admin/                React admin page (built with Vite into admin/dist)
 db/catalog.js         shapes MongoDB documents for the storefront
 db/seeds.js           fills an empty database from js/catalog.json
@@ -50,29 +61,46 @@ js/catalog.json       photos, look text and variant ids (other fields come from 
 js/home.js            nav + mega menus, hero carousel, category tiles, brands, newsletter
 js/cards.js           product cards, rails, catalog grid filtering/sorting
 js/product.js         product quick view (variants, stock, specs)
-js/cart.js            cart drawer, shipping estimate, checkout, confirmation
-js/account.js         order history, order tracking, shipping rates
+js/cart.js            cart drawer, shipping estimate, checkout (order stored on the server)
+js/account.js         sign in/register, profile, addresses, order history and tracking
 js/art.js, util.js    product line art and icons; formatting/dialog helpers
-*.test.js             tests for the server and the storefront logic
+*.test.js             tests for the server, the storefront logic and the auth/order helpers
 ```
 
 ## What works
 
+- Register and sign in (email + password, scrypt hashes, HttpOnly session cookies)
+- Customer accounts: profile, password change, saved addresses, order history
+- Guest checkout: order lookup by order number + email, no account needed
+- Server-validated checkout: prices, shipping and stock are recomputed on the server; placing an order reserves stock, cancelling restores it
+- Admin panel with three tabs: Products, Orders and Users
 - Create, read, update and delete products on the admin page (saved to MongoDB)
+- Order management: filter by status, change order/payment/shipment status, add carrier and tracking, delete orders
+- User management: search, change roles, delete accounts (self-deletion and losing the last admin are blocked)
 - Browse the full product catalog, categories and brands
 - Search, filter and sort products client-side
 - Product quick view with variants, specs and stock
 - Shopping cart with quantity management (persisted in `localStorage`)
 - Wishlist (persisted in `localStorage`)
 - Shipping region selection and cost estimation
-- Demo checkout that generates a local order record
-- Order history and tracking (from `localStorage`)
+
+### API surface
+
+| Route | Who | What |
+|-------|-----|------|
+| `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | public | accounts |
+| `PATCH /api/auth/me`, `PUT /api/auth/me/password`, `POST/PATCH/DELETE /api/auth/me/addresses` | signed in | profile self-service |
+| `POST /api/orders` | public | checkout (guests allowed) |
+| `GET /api/orders/lookup?orderNumber=&email=` | public | guest order tracking |
+| `GET /api/orders/mine`, `GET /api/orders/:id` | owner | order history and detail |
+| `GET /api/orders`, `PATCH /api/orders/:id`, `DELETE /api/orders/:id` | admin | order management |
+| `GET /api/products`, `GET /api/products/:id` | public | catalog data |
+| `POST/PUT/DELETE /api/products...` | admin | product CRUD |
+| `GET/PATCH/DELETE /api/users...` | admin | user management |
+| `GET /api/catalog` | public | storefront catalog |
 
 ## What does not work (requires a backend)
 
-- User accounts and authentication
 - Real payment processing
-- Server-side stock validation (the cart checks stock in the browser only)
 - Coupons
-- Admin login: until there is one, the product API only answers requests from this computer
 - Newsletter subscription storage (stored locally only)

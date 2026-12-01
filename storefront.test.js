@@ -1,6 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { state, addToCart, setQty, refreshCart, setRegion, placeOrder, readOrders } from "./js/store.js";
+import { state, addToCart, setQty, refreshCart, setRegion } from "./js/store.js";
 import { fmtDate } from "./js/util.js";
 
 const saved = new Map();
@@ -55,12 +55,18 @@ test("shipping is free from the region's threshold", () => {
   assert.deepEqual([state.cart.shippingCents, state.cart.totalCents], [0, 3000]);
 });
 
-test("an order that cannot be stored leaves the cart alone", () => {
+test("placing an order clears the cart once the server accepts it", async () => {
   addToCart(1);
-  full = true;
-  assert.throws(() => placeOrder({ orderNumber: "BZ-1" }), /cart is unchanged/);
-  assert.equal(state.cart.itemCount, 1);
-  full = false;
-  placeOrder({ orderNumber: "BZ-1" });
-  assert.deepEqual([readOrders().length, state.cart.itemCount], [1, 0]);
+  const bodies = [];
+  globalThis.fetch = async (path, options = {}) => {
+    assert.match(path, /api\/orders$/);
+    bodies.push(JSON.parse(options.body));
+    return { ok: true, status: 201, json: async () => ({ orderNumber: "BZ-TEST" }) };
+  };
+  const { placeOrder } = await import("./js/store.js");
+  const order = await placeOrder({ items: [{ variantId: 1, quantity: 1 }] });
+  delete globalThis.fetch;
+  assert.equal(order.orderNumber, "BZ-TEST");
+  assert.deepEqual([bodies[0].items, state.cart.itemCount], [[{ variantId: 1, quantity: 1 }], 0]);
+  assert.equal(saved.get("blitzcrank-cart"), "[]");
 });
