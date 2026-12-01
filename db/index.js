@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import User from "./models/User.js";
+import Session from "./models/Session.js";
 import Category from "./models/Category.js";
 import Brand from "./models/Brand.js";
 import Product from "./models/Product.js";
@@ -27,7 +28,7 @@ export async function disconnect() {
 
 // Import models from here, not from the model files, so every model is registered.
 export const models = {
-  User, Category, Brand, Product, Banner, ShippingRate, Review, Cart, Order, NewsletterSubscriber,
+  User, Session, Category, Brand, Product, Banner, ShippingRate, Review, Cart, Order, NewsletterSubscriber,
 };
 
 export { mongoose };

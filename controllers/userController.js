@@ -1,0 +1,76 @@
+import { models } from "../db/index.js";
+
+const { User, Session } = models;
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const str = (v, max = 254) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ROLES = new Set(["customer", "admin", "student"]);
+
+const listProjection = { passwordHash: 0 };
+
+async function findUser(id) {
+  const user = /^[0-9a-f]{24}$/.test(id) ? await User.findById(id) : null;
+  if (!user) throw fail(404, "User not found.");
+  return user;
+}
+
+// READ all
+export async function listUsers(req, res) {
+  const q = str(req.query.q, 100);
+  const filter = {};
+  if (q) {
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    filter.$or = [{ email: re }, { firstName: re }, { lastName: re }];
+  }
+  const users = await User.find(filter, listProjection).sort({ createdAt: -1 }).limit(500).lean();
+  res.json(users);
+}
+
+// READ one
+export async function getUser(req, res) {
+  const user = await findUser(req.params.id);
+  res.json(user.toObject({ virtuals: true }));
+}
+
+// UPDATE
+export async function updateUser(req, res) {
+  const user = await findUser(req.params.id);
+  const body = req.body ?? {};
+  const patch = {};
+
+  if (body.firstName !== undefined) patch.firstName = str(body.firstName, 100);
+  if (body.lastName !== undefined) patch.lastName = str(body.lastName, 100);
+  if (body.phone !== undefined) patch.phone = str(body.phone, 30);
+  if (body.email !== undefined) {
+    const email = str(body.email).toLowerCase();
+    if (!EMAIL_RE.test(email)) throw fail(400, "Enter a valid email address.");
+    patch.email = email;
+  }
+  if (body.role !== undefined) {
+    if (!ROLES.has(body.role)) throw fail(400, "Role must be customer, admin or student.");
+    if (body.role !== user.role) {
+      if (String(user._id) === String(req.user._id)) throw fail(400, "You cannot change your own role.");
+      const admins = await User.countDocuments({ role: "admin" });
+      if (user.role === "admin" && admins <= 1) throw fail(400, "The store needs at least one other admin.");
+      patch.role = body.role;
+      // A demoted or promoted user re-authenticates with their new powers.
+      await Session.deleteMany({ userId: user._id });
+    }
+  }
+  user.set(patch);
+  await user.save(); // duplicate email -> E11000 -> 409
+  res.json(user.toObject({ virtuals: true }));
+}
+
+// DELETE
+export async function deleteUser(req, res) {
+  const user = await findUser(req.params.id);
+  if (String(user._id) === String(req.user._id)) throw fail(400, "You cannot delete your own account.");
+  if (user.role === "admin" && (await User.countDocuments({ role: "admin" })) <= 1) {
+    throw fail(400, "The store needs at least one admin.");
+  }
+  await Session.deleteMany({ userId: user._id });
+  await user.deleteOne();
+  res.status(204).end();
+}
