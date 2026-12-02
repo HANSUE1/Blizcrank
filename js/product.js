@@ -121,7 +121,7 @@ function render() {
         </div>
         <ul class="pd-perks">
           <li>100% brand new &amp; official local warranty</li>
-          <li>Cash on delivery, GCash, Maya and cards</li>
+          <li>Cash on delivery or GCash</li>
         </ul>
       </div>
       ${look}

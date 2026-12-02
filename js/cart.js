@@ -18,10 +18,7 @@ const ADDRESS_INPUTS = ["recipientName", "phone", "line1", "barangay", "city", "
 
 const PAYMENT_METHODS = [
   ["cod", "Cash on delivery", "Pay the rider when your order arrives"],
-  ["gcash", "GCash", "We'll send payment instructions after you order"],
-  ["maya", "Maya", "We'll send payment instructions after you order"],
-  ["stripe", "Credit / debit card", "Visa, Mastercard, JCB"],
-  ["paypal", "PayPal", ""],
+  ["gcash", "GCash", "Scan the QR code shown after you order"],
 ];
 
 export const paymentLabel = (provider) => PAYMENT_METHODS.find(([id]) => id === provider)?.[1] ?? "-";
@@ -156,7 +153,7 @@ function checkoutView() {
     </header>
     <form class="checkout" id="checkout-form">
       <h2 class="dlg-title">Checkout</h2>
-      <p class="muted small">Signed in as <strong>${esc(state.user?.email || "guest")}</strong>. No real payment is processed.</p>
+      <p class="muted small">Signed in as <strong>${esc(state.user?.email || "guest")}</strong>. Demo store: GCash shows a mock QR, no real payment is processed.</p>
       <fieldset>
         <legend class="field-label">Contact</legend>
         <label class="field"><span>Email (to track your order)</span><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@email.com" value="${esc(state.user?.email || "")}" /></label>
@@ -194,11 +191,52 @@ function checkoutView() {
     </form>`;
 }
 
+// A decorative, non-scannable QR-style tile seeded by the order number, so each
+// demo GCash payment gets a stable, unique-looking code. No real payment API.
+function gcashQrSVG(seed) {
+  const N = 21;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  const next = () => {
+    h ^= h << 13; h >>>= 0;
+    h ^= h >>> 17;
+    h ^= h << 5; h >>>= 0;
+    return h / 0xffffffff;
+  };
+  const inFinder = (r, c) =>
+    (r < 7 && c < 7) || (r < 7 && c >= N - 7) || (r >= N - 7 && c < 7);
+  const cells = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (inFinder(r, c)) continue;
+      if (next() < 0.5) cells.push(`<rect x="${c}" y="${r}" width="1" height="1"/>`);
+    }
+  }
+  const finder = (x, y) =>
+    `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+  return `<svg class="gcash-qr" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="Mock GCash QR code for order ${esc(seed)}">
+    <rect width="${N}" height="${N}" fill="#fff"/>
+    <g fill="#022d62">${cells.join("")}${finder(0, 0)}${finder(N - 7, 0)}${finder(0, N - 7)}</g>
+  </svg>`;
+}
+
 function doneView() {
   const o = placedOrder;
+  const isGcash = o.payments[0].provider === "gcash";
   const payNote = o.payments[0].provider === "cod"
     ? "Pay the rider in cash when your order arrives."
-    : "This is a demo order. No payment was processed.";
+    : "";
+  const gcashBlock = isGcash ? `
+      <div class="gcash-pay">
+        <p class="gcash-pay-title">Pay with GCash</p>
+        <p class="muted small">Scan this code in the GCash app, or screenshot it and upload through Order status. (Demo store — the QR is a mock, no real payment is processed.)</p>
+        ${gcashQrSVG(o.orderNumber + ":" + o.totalCents)}
+        <p class="gcash-amount">Amount due · <strong>${money(o.totalCents)}</strong></p>
+        <p class="muted small">Order number <strong>${esc(o.orderNumber)}</strong> is the payment reference.</p>
+      </div>` : "";
   return dialogHead("Order placed") + `
     <div class="done">
       <div class="done-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
@@ -210,7 +248,8 @@ function doneView() {
         <div><dt>Ship to</dt><dd>${esc(o.shippingAddress.city)}, ${esc(o.shippingAddress.region)}</dd></div>
         <div class="total"><dt>Total</dt><dd>${money(o.totalCents)}</dd></div>
       </dl>
-      <p class="muted small">${payNote}</p>
+      ${gcashBlock}
+      ${payNote ? `<p class="muted small">${payNote}</p>` : ""}
       <p class="muted small">Track it any time with <strong>Order status</strong> using your order number and email.</p>
       <button class="btn btn-gold btn-block" type="button" data-close>Continue shopping</button>
     </div>`;
