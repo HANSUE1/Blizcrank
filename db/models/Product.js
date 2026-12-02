@@ -39,9 +39,12 @@ const specSchema = new mongoose.Schema(
 
 const imageSchema = new mongoose.Schema(
   {
-    url: { type: String, trim: true },
+    url: { type: String, required: true, trim: true }, // where the <img> points: "/media/<id>" for uploads, a path for seeded photos
+    thumb: { type: String, trim: true, default: null }, // smaller copy for cards; falls back to url
+    full: { type: String, trim: true, default: null }, // link target for the gallery; falls back to url
     alt: { type: String, trim: true },
-    isPrimary: { type: Boolean, default: false },
+    isPrimary: { type: Boolean, default: false }, // the photo used on cards (imageUrl)
+    dark: { type: Boolean, default: false }, // shot on a dark background; cards switch to black
     sortOrder: { type: Number, default: 0 },
   },
   { _id: false }
