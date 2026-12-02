@@ -27,7 +27,7 @@ const paymentSchema = new mongoose.Schema(
     provider: {
       type: String,
       required: true,
-      enum: ["cod", "gcash", "maya", "stripe", "paypal"],
+      enum: ["cod", "gcash"],
     }, // cod = Cash on delivery
     amountCents: { type: Number, required: true, min: 0 },
     status: {

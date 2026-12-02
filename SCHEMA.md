@@ -327,7 +327,7 @@ Placed order. A complete, self-contained, immutable snapshot of the cart at chec
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
 | `_id` | ObjectId | ✅ | per-payment id |
-| `provider` | String | ✅ | enum: `cod`, `gcash`, `maya`, `stripe`, `paypal` |
+| `provider` | String | ✅ | enum: `cod`, `gcash` |
 | `amountCents` | Number | ✅ | min 0 |
 | `status` | String | ✅ (default `pending`) | enum: `pending`, `paid`, `failed`, `refunded` |
 | `transactionId` | String | | nullable |
@@ -353,7 +353,7 @@ Placed order. A complete, self-contained, immutable snapshot of the cart at chec
 **Status enums**
 - `status`: `pending`, `paid`, `processing`, `shipped`, `delivered`, `cancelled`, `refunded`
 - `paymentStatus`: `unpaid`, `paid`, `partially_paid`, `refunded`
-- Payment provider: `cod` (Cash on delivery), `gcash`, `maya`, `stripe`, `paypal`
+- Payment provider: `cod` (Cash on delivery), `gcash` (mock QR, demo store)
 
 ---
 
