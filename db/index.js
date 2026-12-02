@@ -29,11 +29,7 @@ export async function disconnect() {
 
 // Import models from here, not from the model files, so every model is registered.
 export const models = {
-<<<<<<< HEAD
-  User, Session, Category, Brand, Product, Banner, ShippingRate, Review, Cart, Order, NewsletterSubscriber,
-=======
   User, Session, Category, Brand, Product, Banner, ShippingRate, Review, Cart, Order, NewsletterSubscriber, Media,
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 };
 
 export { mongoose };

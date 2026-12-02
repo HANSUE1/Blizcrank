@@ -1,9 +1,5 @@
 import { models } from "../db/index.js";
-<<<<<<< HEAD
-import { fail } from "./input.js";
-=======
 import { fail, str } from "./input.js";
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 import { CATEGORY_ART } from "../js/art.js";
 import { deleteUnreferenced } from "./mediaController.js";
 

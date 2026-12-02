@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-import { useEffect, useState } from "react";
-=======
 import { useCallback, useEffect, useState } from "react";
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 import { request, SIGNED_OUT } from "./api.js";
 import { Mark, Icon } from "./ui.jsx";
 import Login from "./Login.jsx";
@@ -32,29 +28,18 @@ export default function App() {
     return () => window.removeEventListener(SIGNED_OUT, signedOut);
   }, []);
 
-<<<<<<< HEAD
-  useEffect(() => {
-=======
   // Reloaded after a product changes, so its photo in the list is never stale.
   const loadCatalog = useCallback(() =>
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
     request("/api/catalog")
       .then((data) => setCatalog({
         brands: data.brands,
         categories: flatten(data.categories),
         // Product photos live in the storefront catalogue, keyed by slug.
-<<<<<<< HEAD
-        photos: Object.fromEntries(data.products.map((p) => [p.slug, { url: p.imageUrl && `/${p.imageUrl}`, dark: !!p.images[0]?.dark }])),
-      }))
-      .catch((err) => setError(`Couldn't load brands and categories: ${err.message}`));
-  }, []);
-=======
         photos: Object.fromEntries(data.products.map((p) => [p.slug, { url: p.imageUrl && (p.imageUrl.startsWith("/") ? p.imageUrl : `/${p.imageUrl}`), dark: !!p.images[0]?.dark }])),
       }))
       .catch((err) => setError(`Couldn't load brands and categories: ${err.message}`)), []);
 
   useEffect(() => { loadCatalog(); }, [loadCatalog]);
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 
   useEffect(() => { history.replaceState(null, "", `#${screen}`); }, [screen]);
 
@@ -94,11 +79,7 @@ export default function App() {
       <main className="canvas">
         <p role="alert" className="notice bad">{error}</p>
         {screen === "orders" && <Orders onCount={setToFulfil} />}
-<<<<<<< HEAD
-        {screen === "products" && <Products catalog={catalog} />}
-=======
         {screen === "products" && <Products catalog={catalog} onCatalogChange={loadCatalog} />}
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
         {screen === "users" && <Users me={me} />}
       </main>
     </div>

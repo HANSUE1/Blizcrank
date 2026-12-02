@@ -18,8 +18,6 @@ export async function request(url, method = "GET", body) {
 
 export const money = (cents) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format((cents ?? 0) / 100);
 
-<<<<<<< HEAD
-=======
 // Sends the file as the raw request body; the server stores the bytes in
 // MongoDB and answers { id, url, mimeType, size }.
 export async function uploadImage(file) {
@@ -36,5 +34,4 @@ export async function uploadImage(file) {
   return data;
 }
 
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 export const dateOf = (iso) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
