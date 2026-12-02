@@ -1,7 +1,7 @@
 // Entry point: loads data, renders the page and wires up shared interactions.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto } from "./util.js";
-import { state, on, loadCatalog, loadSession, loadSaved, refreshCart, addToCart, toggleWish, wishCount } from "./store.js";
+import { state, on, loadCatalog, loadSession, loadSaved, refreshCart, refreshSession, addToCart, toggleWish, wishCount } from "./store.js";
 import { cardHTML, renderRail, railProducts, renderCatalog, syncHearts, catalog } from "./cards.js";
 import { renderNav, renderFilterChips, renderSpecimen, renderCategoryTiles, renderWhy, renderBrands, setupNewsletter } from "./home.js";
 import { openProduct } from "./product.js";
@@ -165,6 +165,8 @@ document.getElementById("brand-strip").addEventListener("click", (e) => {
 
 on("cart", updateCounters);
 on("sync-error", () => showToast(esc(state.syncError)));
+// Back on this tab: another tab may have signed in someone else, so ask the server who this is.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshSession(); });
 on("wishlist", () => {
   updateCounters();
   syncHearts();

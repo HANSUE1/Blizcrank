@@ -29,7 +29,8 @@ test("only storefront files are public; admin APIs need a session", async () => 
     for (const p of ["/.env", "/../.env", "/js/../.env", "/js/../../.env", "/js/..%2f..%2f.env", "/js/%2e%2e/%2e%2e/.env", "/js/..%5c..%5c.env",
       "/admin/../../.env", "/server.js", "/package.json", "/db/index.js", "/controllers/productController.js", "/admin/src/App.jsx", "/.git/config"]) {
       const code = await status(port, p);
-      assert.ok(code === 404 || code === 403 || code === 400, `${p} returned ${code}`);
+      const signIn = code === 302 && p.startsWith("/admin/"); // non-admins are sent to the store's sign-in
+      assert.ok(code === 404 || code === 403 || code === 400 || signIn, `${p} returned ${code}`);
     }
     // Reading the catalog is public; changing it is not.
     if (db) {
