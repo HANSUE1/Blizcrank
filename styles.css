@@ -1525,6 +1525,16 @@ main .page, .hero, .trust { transition: opacity 0.3s; }
    Responsive
    ============================================================ */
 
+/* ---- account dialog additions ---- */
+
+.field-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.form-ok { color: #7fd48b; font-size: 0.85rem; margin: 8px 0 0; }
+.tag.ok { display: inline-block; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: rgba(56, 142, 78, 0.25); color: #7fd48b; }
+.addr-list { list-style: none; display: grid; gap: 10px; margin-bottom: 14px; }
+.addr { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--input-border); border-radius: 10px; background: rgba(13, 21, 38, 0.5); }
+.addr-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.acct-section form { display: grid; gap: 12px; }
+
 @media (max-width: 1100px) {
   .grid { grid-template-columns: repeat(3, 1fr); }
   .rail { grid-auto-columns: calc((100% - 2 * 22px) / 3); }

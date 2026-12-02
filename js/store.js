@@ -1,5 +1,5 @@
-// App state + actions. Components subscribe with on("cart" | "wishlist", fn).
-// Catalog from the server (MongoDB); cart, wishlist and orders in localStorage.
+// App state + actions. Components subscribe with on("cart" | "wishlist" | "user", fn).
+// Catalog, orders and accounts come from the server (MongoDB); cart and wishlist in localStorage.
 
 export const state = {
   products: [],        // product cards from api/catalog
@@ -12,17 +12,31 @@ export const state = {
   cart: null,          // client-side cart quote
   region: null,        // chosen shipping region
   wished: {},          // slug -> true
+  user: null,          // signed-in account from api/auth/me, or null
 };
 
 const listeners = {};
 export const on = (evt, fn) => (listeners[evt] = listeners[evt] || []).push(fn);
 const emit = (evt) => (listeners[evt] || []).forEach((fn) => fn());
 
+// ---- server API ---------------------------------------------------------------
+
+export async function api(path, { method = "GET", body } = {}) {
+  const res = await fetch(`api/${path}`, {
+    method,
+    headers: body && { "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
 // ---- localStorage ------------------------------------------------------------
 
 const PREFS_KEY = "blitzcrank-state";
 const CART_KEY = "blitzcrank-cart";
-const ORDERS_KEY = "blitzcrank-orders";
 
 export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -141,17 +155,35 @@ export function setQty(variantId, quantity) {
 
 export const removeItem = (variantId) => setQty(variantId, 0);
 
-// ---- orders --------------------------------------------------------------------
+// ---- account --------------------------------------------------------------------
 
-export const readOrders = () => readStored(ORDERS_KEY, []);
-
-// The cart is emptied only after the order is safely stored.
-export function placeOrder(order) {
-  if (!writeStored(ORDERS_KEY, [...readOrders(), order])) {
-    throw new Error("Your browser is blocking storage, so the order could not be saved. Your cart is unchanged.");
+export async function loadSession() {
+  try {
+    state.user = await api("auth/me");
+  } catch {
+    state.user = null; // offline or signed out: browsing continues
   }
-  writeCart([]);
+  emit("user");
+}
+
+export function setUser(user) {
+  state.user = user;
+  emit("user");
+}
+
+export async function logout() {
+  await api("auth/logout", { method: "POST" }).catch(() => {});
+  setUser(null);
+}
+
+// ---- orders ----------------------------------------------------------------------
+
+// The server re-validates the cart (prices, stock, shipping) and stores the order.
+export async function placeOrder(payload) {
+  const order = await api("orders", { method: "POST", body: payload });
+  writeCart([]); // emptied only after the server accepted the order
   refreshCart();
+  return order;
 }
 
 // ---- wishlist ------------------------------------------------------------------

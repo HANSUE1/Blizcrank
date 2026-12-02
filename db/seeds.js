@@ -2,16 +2,38 @@
  * Fills the catalog collections from js/catalog.json.
  *
  *   npm run seed                 an empty database only
- *   npm run seed -- --reset      DELETES products, categories, brands, banners and shipping rates first
+ *   npm run seed -- --reset      DELETES products, categories, brands, banners, shipping rates, users, carts and orders first
  *
  * Requires MONGODB_URI (defaults to mongodb://127.0.0.1:27017/blitzcrank).
  */
 
 import catalog from "../js/catalog.json" with { type: "json" };
+import { hashPassword } from "./password.js";
 import { connect, disconnect, models, mongoose } from "./index.js";
 
-const { Product, Category, Brand, Banner, ShippingRate } = models;
+const { Product, Category, Brand, Banner, ShippingRate, User, Session, Cart, Order } = models;
 const SEEDED = [Product, Category, Brand, Banner, ShippingRate];
+
+// Demo accounts for the storefront and admin login screens.
+const DEMO_USERS = [
+  { email: "admin@blitzcrank.test", password: "admin12345", role: "admin", firstName: "Store", lastName: "Admin" },
+  { email: "customer@blitzcrank.test", password: "customer12345", role: "customer", firstName: "Demo", lastName: "Customer" },
+];
+
+async function seedUsers() {
+  for (const { email, password, role, firstName, lastName } of DEMO_USERS) {
+    const passwordHash = await hashPassword(password);
+    const before = await User.findOne({ email });
+    if (before) {
+      before.set({ passwordHash, role, firstName, lastName }); // keep the demo login working
+      await before.save();
+    } else {
+      await User.create({ email, passwordHash, role, firstName, lastName });
+    }
+  }
+  console.log(`[seed] Users: ${DEMO_USERS.map((u) => `${u.email} (${u.role})`).join(", ")}`);
+  console.log(`[seed] Passwords: admin12345 for the admin, customer12345 for the customer — change them before going live.`);
+}
 
 async function seedCategories() {
   const idBySlug = new Map();
@@ -57,6 +79,8 @@ async function main() {
 
   if (process.argv.includes("--reset")) {
     for (const model of SEEDED) await model.deleteMany({});
+    for (const model of [Session, Cart, Order]) await model.deleteMany({}); // start truly clean
+    await User.deleteMany({});
   } else {
     for (const model of SEEDED) {
       if (await model.exists({})) {
@@ -72,6 +96,7 @@ async function main() {
   await ShippingRate.insertMany(catalog.rates);
 
   console.log(`[seed] Categories: ${categoryIds.size}, brands: ${brandIds.size}, products: ${products.length}`);
+  await seedUsers();
   await disconnect();
 }
 

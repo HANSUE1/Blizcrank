@@ -1,7 +1,7 @@
 // Cart drawer: items, shipping estimate, checkout form, confirmation.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto } from "./util.js";
-import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, MAX_QTY } from "./store.js";
+import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, loadCatalog, MAX_QTY } from "./store.js";
 import { art, CART_ICON } from "./art.js";
 
 const dlg = document.getElementById("cart-drawer");
@@ -22,10 +22,11 @@ export const paymentLabel = (provider) => PAYMENT_METHODS.find(([id]) => id === 
 
 const hasProblems = (cart) => cart.items.some((i) => !i.inStock);
 
-function regionSelect(id) {
+function regionSelect(id, preferred = null) {
+  const selected = preferred || state.region;
   return `<select id="${id}" name="region" required>
     <option value="">Select region…</option>
-    ${state.rates.map((r) => `<option value="${esc(r.region)}"${r.region === state.region ? " selected" : ""}>${esc(r.region)}</option>`).join("")}
+    ${state.rates.map((r) => `<option value="${esc(r.region)}"${r.region === selected ? " selected" : ""}>${esc(r.region)}</option>`).join("")}
   </select>`;
 }
 
@@ -99,9 +100,12 @@ function cartView() {
 
 function checkoutView() {
   const c = state.cart;
-  const pay = PAYMENT_METHODS.map(([v, label, note], i) => `
+  const addr = state.user?.addresses?.find((a) => a.isDefault) || state.user?.addresses?.[0] || null;
+  const who = addr?.recipientName || [state.user?.firstName, state.user?.lastName].filter(Boolean).join(" ") || "";
+  const v = (key) => esc(addr?.[key] || "");
+  const pay = PAYMENT_METHODS.map(([value, label, note], i) => `
     <label class="pay-option">
-      <input type="radio" name="paymentProvider" value="${v}" ${i === 0 ? "checked" : ""} />
+      <input type="radio" name="paymentProvider" value="${value}" ${i === 0 ? "checked" : ""} />
       <span><strong>${label}</strong>${note ? `<small>${note}</small>` : ""}</span>
     </label>`).join("");
   return `
@@ -111,27 +115,27 @@ function checkoutView() {
     </header>
     <form class="checkout" id="checkout-form">
       <h2 class="dlg-title">Checkout</h2>
-      <p class="muted small">This is a demo. No payment will be processed and no real order is placed.</p>
+      <p class="muted small">Signed in as <strong>${esc(state.user?.email || "guest")}</strong>. No real payment is processed.</p>
       <fieldset>
         <legend class="field-label">Contact</legend>
-        <label class="field"><span>Email (to track your order)</span><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@email.com" /></label>
+        <label class="field"><span>Email (to track your order)</span><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@email.com" value="${esc(state.user?.email || "")}" /></label>
       </fieldset>
       <fieldset>
         <legend class="field-label">Shipping address</legend>
         <div class="field-row">
-          <label class="field"><span>Full name</span><input name="recipientName" autocomplete="name" required maxlength="120" /></label>
-          <label class="field"><span>Mobile number</span><input name="phone" type="tel" autocomplete="tel" required maxlength="30" placeholder="09XX XXX XXXX" /></label>
+          <label class="field"><span>Full name</span><input name="recipientName" autocomplete="name" required maxlength="120" value="${esc(who)}" /></label>
+          <label class="field"><span>Mobile number</span><input name="phone" type="tel" autocomplete="tel" required maxlength="30" placeholder="09XX XXX XXXX" value="${v("phone")}" /></label>
         </div>
-        <label class="field"><span>House no., street, building</span><input name="line1" autocomplete="address-line1" required maxlength="200" /></label>
+        <label class="field"><span>House no., street, building</span><input name="line1" autocomplete="address-line1" required maxlength="200" value="${v("line1")}" /></label>
         <div class="field-row">
-          <label class="field"><span>Barangay (optional)</span><input name="barangay" maxlength="120" /></label>
-          <label class="field"><span>City / municipality</span><input name="city" autocomplete="address-level2" required maxlength="120" /></label>
+          <label class="field"><span>Barangay (optional)</span><input name="barangay" maxlength="120" value="${v("barangay")}" /></label>
+          <label class="field"><span>City / municipality</span><input name="city" autocomplete="address-level2" required maxlength="120" value="${v("city")}" /></label>
         </div>
         <div class="field-row">
-          <label class="field"><span>Province</span><input name="province" autocomplete="address-level1" required maxlength="120" /></label>
-          <label class="field"><span>Postal code</span><input name="postalCode" autocomplete="postal-code" required maxlength="12" inputmode="numeric" /></label>
+          <label class="field"><span>Province</span><input name="province" autocomplete="address-level1" required maxlength="120" value="${v("province")}" /></label>
+          <label class="field"><span>Postal code</span><input name="postalCode" autocomplete="postal-code" required maxlength="12" inputmode="numeric" value="${v("postalCode")}" /></label>
         </div>
-        <label class="field"><span>Region (for shipping)</span>${regionSelect("checkout-region")}</label>
+        <label class="field"><span>Region (for shipping)</span>${regionSelect("checkout-region", addr?.region || null)}</label>
       </fieldset>
       <fieldset>
         <legend class="field-label">Payment</legend>
@@ -201,33 +205,26 @@ dlg.addEventListener("change", (e) => {
   if (e.target.name === "region") setRegion(e.target.value);
 });
 
-function buildOrder(f) {
-  const c = state.cart;
+function buildPayload(f) {
   return {
-    orderNumber: "BZ-" + Date.now().toString(36).toUpperCase(),
+    items: state.cart.items.filter((i) => i.available).map(({ variantId, quantity }) => ({ variantId, quantity })),
     email: f.email.trim(),
-    status: "pending",
-    paymentStatus: "unpaid",
-    placedAt: new Date().toISOString(),
-    items: c.items.map(({ quantity, productName, variantName, lineTotalCents }) => ({ quantity, productName, variantName, lineTotalCents })),
+    region: f.region,
+    paymentProvider: f.paymentProvider,
+    notes: (f.notes || "").trim(),
     shippingAddress: {
       recipientName: f.recipientName, phone: f.phone, line1: f.line1, barangay: f.barangay,
       city: f.city, province: f.province, region: f.region, postalCode: f.postalCode,
     },
-    notes: f.notes.trim(),
-    subtotalCents: c.subtotalCents,
-    shippingCents: c.shippingCents,
-    taxCents: c.taxCents,
-    totalCents: c.totalCents,
-    payments: [{ provider: f.paymentProvider, amountCents: c.totalCents, status: "pending" }],
-    shipments: [],
   };
 }
 
-dlg.addEventListener("submit", (e) => {
+dlg.addEventListener("submit", async (e) => {
   if (e.target.id !== "checkout-form") return;
   e.preventDefault();
-  const fields = Object.fromEntries(new FormData(e.target));
+  const form = e.target;
+  const submit = form.querySelector('[type="submit"]');
+  const fields = Object.fromEntries(new FormData(form));
   try {
     setRegion(fields.region); // also re-reads the cart, which another tab may have changed
     if (!state.cart.items.length || hasProblems(state.cart)) {
@@ -235,11 +232,15 @@ dlg.addEventListener("submit", (e) => {
       showToast("Your cart changed. Please check it before ordering.");
       return;
     }
-    const order = buildOrder(fields);
-    placeOrder(order);
-    placedOrder = order;
+    submit.disabled = true;
+    placedOrder = await placeOrder(buildPayload(fields));
     show("done");
-  } catch (err) { showToast(esc(err.message)); }
+    loadCatalog().catch(() => {}); // stock and prices changed on the server
+  } catch (err) {
+    showToast(esc(err.message));
+  } finally {
+    submit.disabled = false;
+  }
 });
 
 // Re-render on cart changes, but never wipe a half-filled checkout form.
