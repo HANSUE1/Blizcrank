@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { request, SIGNED_OUT } from "./api.js";
 import { Mark, Icon } from "./ui.jsx";
 import Login from "./Login.jsx";
@@ -28,16 +28,18 @@ export default function App() {
     return () => window.removeEventListener(SIGNED_OUT, signedOut);
   }, []);
 
-  useEffect(() => {
+  // Reloaded after a product changes, so its photo in the list is never stale.
+  const loadCatalog = useCallback(() =>
     request("/api/catalog")
       .then((data) => setCatalog({
         brands: data.brands,
         categories: flatten(data.categories),
         // Product photos live in the storefront catalogue, keyed by slug.
-        photos: Object.fromEntries(data.products.map((p) => [p.slug, { url: p.imageUrl && `/${p.imageUrl}`, dark: !!p.images[0]?.dark }])),
+        photos: Object.fromEntries(data.products.map((p) => [p.slug, { url: p.imageUrl && (p.imageUrl.startsWith("/") ? p.imageUrl : `/${p.imageUrl}`), dark: !!p.images[0]?.dark }])),
       }))
-      .catch((err) => setError(`Couldn't load brands and categories: ${err.message}`));
-  }, []);
+      .catch((err) => setError(`Couldn't load brands and categories: ${err.message}`)), []);
+
+  useEffect(() => { loadCatalog(); }, [loadCatalog]);
 
   useEffect(() => { history.replaceState(null, "", `#${screen}`); }, [screen]);
 
@@ -77,7 +79,7 @@ export default function App() {
       <main className="canvas">
         <p role="alert" className="notice bad">{error}</p>
         {screen === "orders" && <Orders onCount={setToFulfil} />}
-        {screen === "products" && <Products catalog={catalog} />}
+        {screen === "products" && <Products catalog={catalog} onCatalogChange={loadCatalog} />}
         {screen === "users" && <Users me={me} />}
       </main>
     </div>
