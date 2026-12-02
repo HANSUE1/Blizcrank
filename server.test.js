@@ -2,8 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { app } from "./server.js";
+import { mongoose } from "./db/index.js";
 import { buildCatalog } from "./db/catalog.js";
 import { productFields, slugify } from "./controllers/productController.js";
+
+// Routes that read MongoDB only work when a MongoDB is reachable. Everything else
+// (static-file rules, auth guards, input checks) must pass without one.
+const db = await mongoose.connect(
+  process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/blitzcrank_test",
+  { serverSelectionTimeoutMS: 2000 }
+).then(() => true, () => false);
 
 // http.request sends the raw path; fetch would tidy "../" first.
 const status = (port, path, { method = "GET", headers } = {}) => new Promise((resolve, reject) => {
@@ -11,10 +19,11 @@ const status = (port, path, { method = "GET", headers } = {}) => new Promise((re
     .on("error", reject).end();
 });
 
-test("only storefront files are public, and the product API is local only", async () => {
+test("only storefront files are public; admin APIs need a session", async () => {
   const server = app.listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
   const { port } = server.address();
+  const json = { "Content-Type": "application/json" };
   try {
     for (const p of ["/", "/index.html", "/styles.css", "/js/main.js?v=3"]) assert.equal(await status(port, p), 200, p);
     for (const p of ["/.env", "/../.env", "/js/../.env", "/js/../../.env", "/js/..%2f..%2f.env", "/js/%2e%2e/%2e%2e/.env", "/js/..%5c..%5c.env",
@@ -22,10 +31,19 @@ test("only storefront files are public, and the product API is local only", asyn
       const code = await status(port, p);
       assert.ok(code === 404 || code === 403 || code === 400, `${p} returned ${code}`);
     }
-    assert.equal(await status(port, "/api/products", { headers: { Host: "evil.example" } }), 403);
-    assert.equal(await status(port, "/api/products", { method: "POST" }), 400);
+    // Reading the catalog is public; changing it is not.
+    if (db) {
+      assert.equal(await status(port, "/api/products"), 200);
+      assert.equal(await status(port, "/api/auth/me", { headers: { Cookie: "bz_session=forged" } }), 401);
+    }
+    assert.equal(await status(port, "/api/products", { method: "POST", headers: json }), 401);
+    assert.equal(await status(port, "/api/users"), 401);
+    assert.equal(await status(port, "/api/orders/000000000000000000000000", { method: "PATCH", headers: json }), 401);
+    // Guests can start a checkout, but an empty cart is rejected.
+    assert.equal(await status(port, "/api/orders", { method: "POST", headers: json }), 400);
   } finally {
     server.close();
+    if (db) await mongoose.disconnect();
   }
 });
 

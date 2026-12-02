@@ -10,7 +10,8 @@ The implementation lives under `db/` and uses **Mongoose** (Node.js ODM for Mong
 
 | Collection | Purpose |
 |------------|---------|
-| `users` | Customer accounts (email/password auth ready, admin role) |
+| `users` | Customer accounts (email/password auth, roles, addresses) |
+| `sessions` | Sign-in sessions (SHA-256 cookie token hashes, TTL-expired) |
 | `products` | Catalog products (variants, specs, images embedded) |
 | `categories` | Hierarchical category tree |
 | `brands` | Product brands |
