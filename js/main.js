@@ -1,7 +1,7 @@
 // Entry point: loads data, renders the page and wires up shared interactions.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto } from "./util.js";
-import { state, on, loadCatalog, loadWishlist, refreshCart, addToCart, toggleWish, wishCount } from "./store.js";
+import { state, on, loadCatalog, loadSession, loadWishlist, refreshCart, addToCart, toggleWish, wishCount } from "./store.js";
 import { cardHTML, renderRail, railProducts, renderCatalog, syncHearts, catalog } from "./cards.js";
 import { renderNav, renderFilterChips, renderHero, renderCategoryTiles, renderBrands, startAnnouncements, setupNewsletter } from "./home.js";
 import { openProduct } from "./product.js";
@@ -90,6 +90,16 @@ document.addEventListener("click", (e) => {
 document.getElementById("cart-btn").addEventListener("click", openCart);
 document.getElementById("account-btn").addEventListener("click", openAccount);
 document.getElementById("wishlist-btn").addEventListener("click", openWishlist);
+
+// The account button reflects the session: "Sign in" for guests, a greeting for members.
+function updateAccountButton() {
+  const btn = document.getElementById("account-btn");
+  const label = btn.querySelector(".action-label");
+  const first = state.user ? (state.user.firstName || state.user.email.split("@")[0]) : null;
+  btn.setAttribute("aria-label", state.user ? `Account: ${state.user.email}` : "Sign in or view orders");
+  label.textContent = state.user ? `Hi, ${first}` : "Sign in";
+}
+on("user", updateAccountButton);
 
 function setCounter(id, name, n) {
   const badge = document.getElementById(`${id}-count`);
@@ -185,7 +195,7 @@ async function init() {
   document.getElementById("year").textContent = new Date().getFullYear();
 
   try {
-    await loadCatalog();
+    await Promise.all([loadCatalog(), loadSession()]);
   } catch (err) {
     console.error("[store]", err);
     showOffline();

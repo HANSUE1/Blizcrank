@@ -1,8 +1,8 @@
-// Order history, order detail and tracking, shipping info.
-// Orders are stored in localStorage by the checkout flow.
+// Account dialog: sign in / register, profile, password, addresses, order history.
+// Order lookup works for guests too — orders live on the server.
 
 import { esc, money, fmtDate, openDialog, setupDialog, dialogHead } from "./util.js";
-import { state, readOrders } from "./store.js";
+import { state, setUser, logout, api } from "./store.js";
 import { paymentLabel } from "./cart.js";
 
 const dlg = document.getElementById("account-dialog");
@@ -16,6 +16,10 @@ const STATUS_LABEL = {
 };
 const statusLabel = (o) => STATUS_LABEL[o.status] || esc(o.status);
 
+const nameOf = (u) => [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email;
+
+// ---- order history / detail -----------------------------------------------------
+
 function ordersHTML(orders) {
   if (!orders.length) return '<p class="muted">No orders yet.</p>';
   return `<ul class="order-list">${orders.map((o) => `
@@ -26,20 +30,141 @@ function ordersHTML(orders) {
     </button></li>`).join("")}</ul>`;
 }
 
-export function openAccount() {
-  dlg.innerHTML = dialogHead("My orders") + `
-    <section class="acct-section"><h3 class="pd-h">Order history</h3>${ordersHTML(readOrders().reverse())}</section>
-    <div class="acct-actions">
-      <button class="btn btn-ghost btn-block" type="button" data-close>Close</button>
-    </div>`;
-  openDialog(dlg);
+// ---- signed-out view ------------------------------------------------------------
+
+let mode = "login"; // login | register
+
+function guestView() {
+  const form = mode === "login" ? `
+    <form id="login-form" class="acct-section">
+      <label class="field"><span>Email</span><input type="email" name="email" required maxlength="254" autocomplete="email" /></label>
+      <label class="field"><span>Password</span><input type="password" name="password" required minlength="8" maxlength="200" autocomplete="current-password" /></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-gold btn-block" type="submit">Sign in</button>
+    </form>
+    <p class="center muted small">New here? <button class="link-btn" type="button" data-act="mode">Create an account</button></p>` : `
+    <form id="register-form" class="acct-section">
+      <div class="field-row">
+        <label class="field"><span>First name</span><input name="firstName" maxlength="100" autocomplete="given-name" /></label>
+        <label class="field"><span>Last name</span><input name="lastName" maxlength="100" autocomplete="family-name" /></label>
+      </div>
+      <label class="field"><span>Email</span><input type="email" name="email" required maxlength="254" autocomplete="email" /></label>
+      <label class="field"><span>Password <span class="muted">(at least 8 characters)</span></span><input type="password" name="password" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-gold btn-block" type="submit">Create account</button>
+    </form>
+    <p class="center muted small">Have an account? <button class="link-btn" type="button" data-act="mode">Sign in</button></p>`;
+  return dialogHead("Account", "Sign in to check out faster and track your orders.") + form + `
+    <p class="center muted small">Just tracking a delivery? <button class="link-btn" type="button" data-act="lookup">Order status</button></p>`;
 }
 
-dlg.addEventListener("click", (e) => {
-  const row = e.target.closest("[data-order]");
-  const order = row && readOrders().find((o) => o.orderNumber === row.dataset.order);
-  if (order) showOrder(order);
-});
+// ---- signed-in view -------------------------------------------------------------
+
+function addressesHTML(user) {
+  const list = user.addresses.map((a) => `
+    <li class="addr">
+      <div>
+        <p><strong>${esc(a.label || "Home")}${a.isDefault ? ' <span class="tag ok">Default</span>' : ""}</strong></p>
+        <p class="muted small">${esc(a.recipientName)} · ${esc(a.phone)}</p>
+        <p class="muted small">${[a.line1, a.barangay, a.city, a.province, a.postalCode, a.region].filter(Boolean).map(esc).join(", ")}</p>
+      </div>
+      <div class="addr-actions">
+        ${a.isDefault ? "" : `<button class="link-btn" type="button" data-addr-default="${esc(a._id)}">Make default</button>`}
+        <button class="link-btn" type="button" data-addr-edit="${esc(a._id)}">Edit</button>
+        <button class="link-btn" type="button" data-addr-del="${esc(a._id)}">Remove</button>
+      </div>
+    </li>`).join("");
+  return `<ul class="addr-list">${list || '<li class="muted small">No saved addresses yet.</li>'}</ul>`;
+}
+
+function userView(user) {
+  return dialogHead(`Hi, ${esc(nameOf(user).split(" ")[0])}`, esc(user.email)) + `
+    ${user.role === "admin" ? `<p class="center"><a class="btn btn-ghost" href="/admin/">Open admin panel</a></p>` : ""}
+    <section class="acct-section"><h3 class="pd-h">Order history</h3><div data-orders><p class="muted small">Loading…</p></div></section>
+    <section class="acct-section">
+      <h3 class="pd-h">Profile</h3>
+      <form id="profile-form" class="field-row-2">
+        <label class="field"><span>First name</span><input name="firstName" value="${esc(user.firstName || "")}" maxlength="100" autocomplete="given-name" /></label>
+        <label class="field"><span>Last name</span><input name="lastName" value="${esc(user.lastName || "")}" maxlength="100" autocomplete="family-name" /></label>
+        <label class="field"><span>Mobile number</span><input name="phone" value="${esc(user.phone || "")}" maxlength="30" autocomplete="tel" /></label>
+        <button class="btn btn-ghost" type="submit">Save</button>
+      </form>
+      <p class="form-ok" role="status" hidden></p>
+      <p class="form-error" role="alert" hidden></p>
+    </section>
+    <section class="acct-section">
+      <h3 class="pd-h">Password</h3>
+      <form id="password-form" class="field-row-2">
+        <label class="field"><span>Current password</span><input type="password" name="currentPassword" required minlength="8" maxlength="200" autocomplete="current-password" /></label>
+        <label class="field"><span>New password</span><input type="password" name="newPassword" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+        <button class="btn btn-ghost" type="submit">Change password</button>
+      </form>
+      <p class="form-ok" role="status" hidden></p>
+      <p class="form-error" role="alert" hidden></p>
+    </section>
+    <section class="acct-section">
+      <h3 class="pd-h">Addresses</h3>
+      ${addressesHTML(user)}
+      <form id="address-form">
+        <p class="muted small">${editingAddress ? "Editing address — save to update it." : "Add a shipping address:"}</p>
+        <div class="field-row">
+          <label class="field"><span>Label</span><input name="label" value="Home" maxlength="50" /></label>
+          <label class="field"><span>Recipient</span><input name="recipientName" required maxlength="120" autocomplete="name" /></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span>Mobile number</span><input name="phone" required maxlength="30" autocomplete="tel" /></label>
+          <label class="field"><span>Street / building</span><input name="line1" required maxlength="200" autocomplete="address-line1" /></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span>Barangay</span><input name="barangay" maxlength="120" /></label>
+          <label class="field"><span>City</span><input name="city" required maxlength="120" autocomplete="address-level2" /></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span>Province</span><input name="province" required maxlength="120" autocomplete="address-level1" /></label>
+          <label class="field"><span>Postal code</span><input name="postalCode" required maxlength="12" autocomplete="postal-code" /></label>
+        </div>
+        <label class="field"><span>Region (for shipping)</span><select name="region" required>
+          <option value="">Select region…</option>
+          ${state.rates.map((r) => `<option value="${esc(r.region)}">${esc(r.region)}</option>`).join("")}
+        </select></label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn-ghost" type="submit">${editingAddress ? "Update address" : "Add address"}</button>
+        ${editingAddress ? `<button class="btn btn-ghost" type="button" data-act="addr-cancel">Cancel edit</button>` : ""}
+      </form>
+    </section>
+    <div class="acct-actions">
+      <button class="btn btn-ghost btn-block" type="button" data-act="signout">Sign out</button>
+    </div>`;
+}
+
+// ---- rendering ---------------------------------------------------------------
+
+let editingAddress = null;
+
+function renderAccount() {
+  dlg.innerHTML = state.user ? userView(state.user) : guestView();
+  if (state.user) loadMyOrders();
+}
+
+export function openAccount() {
+  editingAddress = null;
+  openDialog(dlg);
+  renderAccount();
+}
+
+async function loadMyOrders() {
+  if (!state.user) return;
+  try {
+    const orders = await api("orders/mine");
+    const box = dlg.querySelector("[data-orders]");
+    if (box && state.user) box.innerHTML = ordersHTML(orders);
+    dlgOrders = orders;
+  } catch {
+    const box = dlg.querySelector("[data-orders]");
+    if (box) box.innerHTML = '<p class="muted small">Could not load your orders.</p>';
+  }
+}
+let dlgOrders = [];
 
 // ---- order detail / tracking ----------------------------------------------------
 
@@ -53,7 +178,7 @@ function timelineHTML(o) {
     `<li class="${i <= current ? "is-done" : ""}${i === current ? " is-current" : ""}"${i === current ? ' aria-current="step"' : ""}><span></span>${label}</li>`).join("")}</ol>`;
 }
 
-function showOrder(o) {
+export function showOrder(o) {
   const a = o.shippingAddress;
   const shipments = (o.shipments || []).map((s) =>
     `<p class="small">${esc(s.carrier)}${s.trackingNumber ? ` · tracking <strong>${esc(s.trackingNumber)}</strong>` : ""} · ${esc(s.status.replace(/_/g, " "))}</p>`).join("");
@@ -76,6 +201,103 @@ function showOrder(o) {
   openDialog(info);
 }
 
+// ---- events ---------------------------------------------------------------------
+
+function formError(form, message) {
+  const el = form.querySelector(".form-error, [role=alert]");
+  if (el) { el.textContent = message; el.hidden = false; }
+}
+function formOk(form, message) {
+  const el = form.querySelector("[role=status].form-ok, .form-ok");
+  if (el) { el.textContent = message; el.hidden = false; }
+}
+
+dlg.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act], [data-order], [data-addr-edit], [data-addr-del], [data-addr-default]");
+  if (!btn) return;
+  if (btn.dataset.order) {
+    const order = dlgOrders.find((o) => o.orderNumber === btn.dataset.order);
+    if (order) showOrder(order);
+    return;
+  }
+  if (btn.dataset.addrEdit) {
+    editingAddress = state.user.addresses.find((a) => a._id === btn.dataset.addrEdit) || null;
+    if (editingAddress) { renderAccount(); prefillAddressForm(); }
+    return;
+  }
+  if (btn.dataset.addrDel) {
+    api(`auth/me/addresses/${btn.dataset.addrDel}`, { method: "DELETE" }).then(setUser).then(renderAccount).catch((err) => showToastOrder(err));
+    return;
+  }
+  if (btn.dataset.addrDefault) {
+    api(`auth/me/addresses/${btn.dataset.addrDefault}`, { method: "PATCH", body: { ...currentAddress(btn.dataset.addrDefault), isDefault: true } })
+      .then(setUser).then(renderAccount).catch((err) => showToastOrder(err));
+    return;
+  }
+  const act = btn.dataset.act;
+  if (act === "mode") { mode = mode === "login" ? "register" : "login"; renderAccount(); }
+  if (act === "lookup") openOrderLookup();
+  if (act === "signout") { logout().then(renderAccount); dlgOrders = []; }
+  if (act === "addr-cancel") { editingAddress = null; renderAccount(); }
+});
+
+function currentAddress(id) {
+  const a = state.user.addresses.find((x) => x._id === id);
+  if (!a) throw new Error("That address no longer exists.");
+  const { _id, isDefault, ...rest } = a;
+  return rest;
+}
+
+function prefillAddressForm() {
+  if (!editingAddress) return;
+  const form = dlg.querySelector("#address-form");
+  if (!form) return;
+  for (const key of ["label", "recipientName", "phone", "line1", "barangay", "city", "province", "postalCode", "region"]) {
+    if (form.elements[key]) form.elements[key].value = editingAddress[key] || (key === "region" ? "" : "");
+  }
+}
+
+function showToastOrder(err) {
+  const el = dlg.querySelector("#address-form .form-error");
+  if (el) { el.textContent = err.message; el.hidden = false; }
+}
+
+dlg.addEventListener("submit", async (e) => {
+  const form = e.target;
+  const id = form.id;
+  if (!["login-form", "register-form", "profile-form", "password-form", "address-form"].includes(id)) return;
+  e.preventDefault();
+  const fields = Object.fromEntries(new FormData(form));
+
+  try {
+    if (id === "login-form" || id === "register-form") {
+      const user = await api(id === "login-form" ? "auth/login" : "auth/register", { method: "POST", body: fields });
+      setUser(user);
+      mode = "login";
+      renderAccount();
+    } else if (id === "profile-form") {
+      const user = await api("auth/me", { method: "PATCH", body: fields });
+      setUser(user);
+      formOk(form, "Profile saved.");
+    } else if (id === "password-form") {
+      await api("auth/me/password", { method: "PUT", body: fields });
+      form.reset();
+      formOk(form, "Password changed.");
+    } else if (id === "address-form") {
+      const user = editingAddress
+        ? await api(`auth/me/addresses/${editingAddress._id}`, { method: "PATCH", body: fields })
+        : await api("auth/me/addresses", { method: "POST", body: fields });
+      setUser(user);
+      editingAddress = null;
+      renderAccount();
+    }
+  } catch (err) {
+    formError(form, err.message);
+  }
+});
+
+// ---- guest order lookup -------------------------------------------------------
+
 export function openOrderLookup() {
   info.innerHTML = dialogHead("Order status", "Enter the order number from your confirmation and the email you used.") + `
     <form class="info-body" id="lookup-form">
@@ -87,19 +309,22 @@ export function openOrderLookup() {
   openDialog(info);
 }
 
-info.addEventListener("submit", (e) => {
+info.addEventListener("submit", async (e) => {
   if (e.target.id !== "lookup-form") return;
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
-  const same = (a, b) => (a || "").trim().toLowerCase() === b.trim().toLowerCase();
-  const order = readOrders().find((o) => same(o.orderNumber, f.orderNumber) && same(o.email, f.email));
-  if (order) return showOrder(order);
   const error = e.target.querySelector(".form-error");
-  error.textContent = "No order matches that order number and email.";
-  error.hidden = false;
+  try {
+    const order = await api(`orders/lookup?orderNumber=${encodeURIComponent(f.orderNumber.trim())}&email=${encodeURIComponent(f.email.trim())}`);
+    error.hidden = true;
+    showOrder(order);
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  }
 });
 
-// ---- shipping rates ---------------------------------------------------------------
+// ---- shipping rates -----------------------------------------------------------
 
 export function openShippingInfo() {
   info.innerHTML = dialogHead("Shipping & delivery", "Rates are per order. Prices include VAT.") + `
