@@ -749,6 +749,14 @@ fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
 .pay-option:has(input:checked) { border-color: var(--gold); background: rgba(224, 169, 63, 0.08); }
 .pay-option input { accent-color: var(--gold); margin-top: 4px; }
 .pay-option small { display: block; color: var(--ink-muted); margin-top: 2px; }
+/* one-tap fills for the checkout form */
+.prefill { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.prefill .field-label { margin-bottom: 0; }
+.prefill .chip { min-height: 34px; padding: 0 12px; }
+.save-address { display: flex; align-items: end; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.check-option { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--t-small); color: var(--ink-muted); cursor: pointer; }
+.check-option input { accent-color: var(--gold); }
+.save-address .field { flex: 1; min-width: 150px; }
 .checkout .btn-block { margin: 8px 0 12px; }
 
 .done { padding: 30px 24px; text-align: center; }
