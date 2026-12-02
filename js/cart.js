@@ -1,7 +1,7 @@
 // Cart drawer: items, shipping estimate, checkout form, confirmation.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto } from "./util.js";
-import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, loadCatalog, MAX_QTY } from "./store.js";
+import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY } from "./store.js";
 import { art, CART_ICON } from "./art.js";
 
 const dlg = document.getElementById("cart-drawer");
@@ -9,6 +9,12 @@ setupDialog(dlg);
 
 let view = "cart";        // cart | checkout | done
 let placedOrder = null;
+
+// The last order's contact details, so a returning customer can fill the form
+// with one tap — signed in or not.
+const LAST_DETAILS_KEY = "blitzcrank-last-details";
+const readLastDetails = () => readStored(LAST_DETAILS_KEY, null);
+const ADDRESS_INPUTS = ["recipientName", "phone", "line1", "barangay", "city", "province", "postalCode"];
 
 const PAYMENT_METHODS = [
   ["cod", "Cash on delivery", "Pay the rider when your order arrives"],
@@ -98,6 +104,41 @@ function cartView() {
     </div>`;
 }
 
+// One-tap fills for the checkout form: saved addresses, the profile's mobile
+// number and the details used on the last order (signed in or not).
+function prefillHTML() {
+  const chips = [];
+  for (const a of state.user?.addresses ?? []) {
+    chips.push(`<button type="button" class="chip" data-fill="address:${esc(a._id)}">${esc(a.label || "Home")} · ${esc(a.city || a.line1)}</button>`);
+  }
+  if (state.user?.phone) chips.push(`<button type="button" class="chip" data-fill="phone">My mobile number</button>`);
+  const last = readLastDetails();
+  if (last?.address?.line1) chips.push(`<button type="button" class="chip" data-fill="last">My last order details</button>`);
+  if (!chips.length) return "";
+  return `
+      <div class="prefill"><span class="field-label">Prefill</span><div class="chips">${chips.join("")}</div></div>`;
+}
+
+function applyPrefill(kind) {
+  const form = dlg.querySelector("#checkout-form");
+  if (!form) return;
+  const set = (name, value) => { if (value != null && form.elements[name]) form.elements[name].value = value; };
+  if (kind === "phone") {
+    set("phone", state.user?.phone);
+    showToast("Mobile number filled from your profile");
+    return;
+  }
+  let address = null;
+  if (kind.startsWith("address:")) address = state.user?.addresses?.find((a) => a._id === kind.slice("address:".length));
+  if (kind === "last") address = readLastDetails()?.address;
+  if (!address) return;
+  for (const key of ADDRESS_INPUTS) set(key, address[key]);
+  if (kind === "last") set("email", readLastDetails()?.email);
+  if (address.region && state.region !== address.region) setRegion(address.region); // also updates the shipping cost
+  set("region", address.region);
+  showToast(kind === "last" ? "Filled with your last order details" : `Filled with “${address.label || "Home"}”`);
+}
+
 function checkoutView() {
   const c = state.cart;
   const addr = state.user?.addresses?.find((a) => a.isDefault) || state.user?.addresses?.[0] || null;
@@ -122,6 +163,7 @@ function checkoutView() {
       </fieldset>
       <fieldset>
         <legend class="field-label">Shipping address</legend>
+        ${prefillHTML()}
         <div class="field-row">
           <label class="field"><span>Full name</span><input name="recipientName" autocomplete="name" required maxlength="120" value="${esc(who)}" /></label>
           <label class="field"><span>Mobile number</span><input name="phone" type="tel" autocomplete="tel" required maxlength="30" placeholder="09XX XXX XXXX" value="${v("phone")}" /></label>
@@ -136,6 +178,11 @@ function checkoutView() {
           <label class="field"><span>Postal code</span><input name="postalCode" autocomplete="postal-code" required maxlength="12" inputmode="numeric" value="${v("postalCode")}" /></label>
         </div>
         <label class="field"><span>Region (for shipping)</span>${regionSelect("checkout-region", addr?.region || null)}</label>
+        ${state.user ? `
+        <div class="save-address">
+          <label class="check-option"><input type="checkbox" name="saveAddress" /> <span>Save this address to my account</span></label>
+          <label class="field"><span>Label (optional)</span><input name="addressLabel" maxlength="50" placeholder="Home" /></label>
+        </div>` : ""}
       </fieldset>
       <fieldset>
         <legend class="field-label">Payment</legend>
@@ -188,6 +235,8 @@ export function openCart() {
 }
 
 dlg.addEventListener("click", (e) => {
+  const fill = e.target.closest("[data-fill]")?.dataset.fill;
+  if (fill) { applyPrefill(fill); return; }
   const act = e.target.closest("[data-cart]")?.dataset.cart;
   if (!act) return;
   const id = e.target.closest("[data-item]")?.dataset.item;
@@ -233,7 +282,16 @@ dlg.addEventListener("submit", async (e) => {
       return;
     }
     submit.disabled = true;
-    placedOrder = await placeOrder(buildPayload(fields));
+    const payload = buildPayload(fields);
+    placedOrder = await placeOrder(payload);
+    // Remember the contact details for the next order, and file the address away
+    // when asked. Neither should stop an order that already went through.
+    writeStored(LAST_DETAILS_KEY, { email: payload.email, address: { ...payload.shippingAddress } });
+    if (state.user && fields.saveAddress) {
+      api("auth/me/addresses", { method: "POST", body: { ...payload.shippingAddress, label: fields.addressLabel || "" } })
+        .then(setUser)
+        .catch((err) => showToast(`Address not saved: ${esc(err.message)}`));
+    }
     show("done");
     loadCatalog().catch(() => {}); // stock and prices changed on the server
   } catch (err) {
