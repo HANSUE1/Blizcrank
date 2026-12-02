@@ -178,15 +178,12 @@ dialog::backdrop { background: rgba(3, 6, 12, 0.72); }
 dialog form { display: grid; gap: 20px; padding: 24px; }
 .dlg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--gap); }
-<<<<<<< HEAD
-=======
 /* photo rows mix a thumbnail, an alt-text field and two tick boxes */
 .photo-row { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .photo-row .thumb { width: 64px; height: 48px; align-self: start; }
 .photo-row .grow { flex: 1 1 220px; }
 .check { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-height); font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
 .check input { width: auto; }
->>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 fieldset { display: grid; gap: var(--gap); margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); }
 legend { padding: 0 6px; color: var(--muted); font-weight: 500; }
 fieldset > .btn { justify-self: start; }
