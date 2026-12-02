@@ -1,7 +1,7 @@
 import { models } from "../db/index.js";
 import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
 
-const { User, Session } = models;
+const { User, Session, Cart } = models;
 
 const ROLES = new Set(["customer", "admin", "student"]);
 
@@ -75,6 +75,7 @@ export async function deleteUser(req, res) {
     throw fail(400, "The store needs at least one admin.");
   }
   await Session.deleteMany({ userId: user._id });
+  await Cart.deleteMany({ userId: user._id }); // their saved cart goes with them; orders stay in the records
   await user.deleteOne();
   res.status(204).end();
 }

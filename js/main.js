@@ -1,7 +1,7 @@
 // Entry point: loads data, renders the page and wires up shared interactions.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto } from "./util.js";
-import { state, on, loadCatalog, loadSession, loadWishlist, refreshCart, addToCart, toggleWish, wishCount } from "./store.js";
+import { state, on, loadCatalog, loadSession, loadSaved, refreshCart, addToCart, toggleWish, wishCount } from "./store.js";
 import { cardHTML, renderRail, railProducts, renderCatalog, syncHearts, catalog } from "./cards.js";
 import { renderNav, renderFilterChips, renderSpecimen, renderCategoryTiles, renderWhy, renderBrands, setupNewsletter } from "./home.js";
 import { openProduct } from "./product.js";
@@ -117,7 +117,7 @@ function updateCounters() {
 
 function renderWishlist() {
   const items = Object.keys(state.wished).map((s) => state.bySlug[s]).filter(Boolean);
-  renderInto(wishDrawer, dialogHead(`Wishlist <span class="muted">(${items.length})</span>`, "Saved on this device.") +
+  renderInto(wishDrawer, dialogHead(`Wishlist <span class="muted">(${items.length})</span>`, state.user ? "Saved to your account." : "Saved on this device. Sign in to keep it.") +
     (items.length
       ? `<div class="wish-grid">${items.map(cardHTML).join("")}</div>`
       : `<div class="drawer-empty"><p class="empty-title">Nothing saved yet</p>
@@ -164,6 +164,7 @@ document.getElementById("brand-strip").addEventListener("click", (e) => {
 // ---- re-render on state changes -------------------------------------------------
 
 on("cart", updateCounters);
+on("sync-error", () => showToast(esc(state.syncError)));
 on("wishlist", () => {
   updateCounters();
   syncHearts();
@@ -198,7 +199,7 @@ async function init() {
   renderFilterChips();
   renderCategoryTiles();
   renderBrands();
-  loadWishlist();
+  await loadSaved(); // the signed-in account's cart and wishlist, or this browser's for a guest
   renderProducts();
   renderWhy(); // after the hero specimen, so it picks a different photo
   on("catalog", renderProducts); // stock and prices change after an order

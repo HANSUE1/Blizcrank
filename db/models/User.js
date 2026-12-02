@@ -56,6 +56,8 @@ const userSchema = new mongoose.Schema(
     },
     emailVerified: { type: Boolean, default: false },
     addresses: [addressSchema],
+    // Product slugs this account saved. Per account, so people sharing a browser never see each other's.
+    wishlist: { type: [{ type: String, trim: true, maxlength: 150 }], default: [] },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

@@ -47,18 +47,21 @@ function OrderDetail({ order, onClose, onSaved, onDeleted }) {
   }
 
   async function remove() {
-    if (!window.confirm(`Delete order ${order.orderNumber}? This cannot be undone.`)) return;
+    if (busy || !window.confirm(`Delete order ${order.orderNumber}? This cannot be undone.`)) return;
+    setBusy(true);
+    setError("");
     try {
       await request(`/api/orders/${order._id}`, "DELETE");
       onDeleted(`${order.orderNumber} was deleted.`);
     } catch (err) {
       setError(err.message);
+      setBusy(false);
     }
   }
 
   const a = order.shippingAddress;
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="order-title">
+    <dialog ref={dialog} onClose={onClose} onCancel={(e) => busy && e.preventDefault()} aria-labelledby="order-title">
       <form onSubmit={save}>
         <div className="dlg-head">
           <h2 id="order-title">Order <span className="mono">{order.orderNumber}</span></h2>
@@ -113,8 +116,8 @@ function OrderDetail({ order, onClose, onSaved, onDeleted }) {
 
         <p role="alert" className="notice bad">{error}</p>
         <div className="foot">
-          <button type="button" className="btn danger" onClick={remove}>Delete order</button>
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <button type="button" className="btn danger" disabled={busy} onClick={remove}>Delete order</button>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>Close</button>
           <button type="submit" className="btn primary" disabled={busy}>{busy ? "Saving" : "Save changes"}</button>
         </div>
       </form>

@@ -1,5 +1,5 @@
 import { models } from "../db/index.js";
-import { fail, str, EMAIL_RE } from "./input.js";
+import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
 import { hashPassword, verifyPassword } from "../db/password.js";
 import { newToken, hashToken, setSessionCookie, clearSessionCookie, SESSION_COOKIE, parseCookies } from "../middleware/auth.js";
 
@@ -105,19 +105,25 @@ export async function me(req, res) {
 
 // ---- profile -----------------------------------------------------------------------
 
-export async function updateProfile(req, res) {
+// The signed-in account as a document to edit; 401 when it was deleted mid-session.
+async function currentUser(req) {
   const user = await User.findById(req.user._id);
-  user.set({
-    firstName: str(req.body?.firstName, 100),
-    lastName: str(req.body?.lastName, 100),
-    phone: str(req.body?.phone, 30),
-  });
+  if (!user) throw fail(401, "Please sign in.");
+  return user;
+}
+
+export async function updateProfile(req, res) {
+  const user = await currentUser(req);
+  // PATCH: only the fields sent change, so a partial update never blanks the others.
+  for (const [key, max] of [["firstName", 100], ["lastName", 100], ["phone", 30]]) {
+    if (req.body?.[key] !== undefined) user.set(key, str(req.body[key], max));
+  }
   await user.save();
   res.json(publicUser(user));
 }
 
 export async function changePassword(req, res) {
-  const user = await User.findById(req.user._id);
+  const user = await currentUser(req);
   if (!(await verifyPassword(pw(req.body?.currentPassword), user.passwordHash))) {
     throw fail(400, "Your current password is wrong.");
   }
@@ -144,7 +150,7 @@ function readAddress(body = {}) {
 }
 
 export async function addAddress(req, res) {
-  const user = await User.findById(req.user._id);
+  const user = await currentUser(req);
   const address = { ...readAddress(req.body), isDefault: req.body?.isDefault === true || user.addresses.length === 0 };
   if (address.isDefault) user.addresses.forEach((a) => (a.isDefault = false));
   user.addresses.push(address);
@@ -153,8 +159,8 @@ export async function addAddress(req, res) {
 }
 
 export async function updateAddress(req, res) {
-  const user = await User.findById(req.user._id);
-  const address = user.addresses.id(req.params.id);
+  const user = await currentUser(req);
+  const address = isObjectId(req.params.id) ? user.addresses.id(req.params.id) : null;
   if (!address) throw fail(404, "Address not found.");
   address.set(readAddress(req.body));
   if (req.body?.isDefault === true) user.addresses.forEach((a) => (a.isDefault = a.equals(address)));
@@ -163,8 +169,8 @@ export async function updateAddress(req, res) {
 }
 
 export async function deleteAddress(req, res) {
-  const user = await User.findById(req.user._id);
-  const address = user.addresses.id(req.params.id);
+  const user = await currentUser(req);
+  const address = isObjectId(req.params.id) ? user.addresses.id(req.params.id) : null;
   if (!address) throw fail(404, "Address not found.");
   const wasDefault = address.isDefault;
   address.deleteOne();

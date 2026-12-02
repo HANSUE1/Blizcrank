@@ -31,7 +31,7 @@ export async function getMedia(req, res) {
   if (!isObjectId(req.params.id)) throw fail(404, "Image not found.");
   const media = await Media.findById(req.params.id).lean();
   if (!media) throw fail(404, "Image not found.");
-  res.set("Cache-Control", "public, max-age=1d");
+  res.set("Cache-Control", "public, max-age=86400"); // one day; max-age takes seconds only
   res.type(media.mimeType).send(media.data.buffer);
 }
 

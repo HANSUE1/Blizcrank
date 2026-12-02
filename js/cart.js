@@ -1,7 +1,7 @@
 // Cart drawer: items, shipping estimate, checkout form, confirmation.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto } from "./util.js";
-import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY } from "./store.js";
+import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY, LAST_DETAILS_KEY } from "./store.js";
 import { art, CART_ICON } from "./art.js";
 
 const dlg = document.getElementById("cart-drawer");
@@ -10,9 +10,8 @@ setupDialog(dlg);
 let view = "cart";        // cart | checkout | done
 let placedOrder = null;
 
-// The last order's contact details, so a returning customer can fill the form
-// with one tap — signed in or not.
-const LAST_DETAILS_KEY = "blitzcrank-last-details";
+// A guest's last order details, so they can fill the form again with one tap.
+// Signed-in shoppers use their saved addresses instead.
 const readLastDetails = () => readStored(LAST_DETAILS_KEY, null);
 const ADDRESS_INPUTS = ["recipientName", "phone", "line1", "barangay", "city", "province", "postalCode"];
 
@@ -109,7 +108,7 @@ function prefillHTML() {
     chips.push(`<button type="button" class="chip" data-fill="address:${esc(a._id)}">${esc(a.label || "Home")} · ${esc(a.city || a.line1)}</button>`);
   }
   if (state.user?.phone) chips.push(`<button type="button" class="chip" data-fill="phone">My mobile number</button>`);
-  const last = readLastDetails();
+  const last = state.user ? null : readLastDetails();
   if (last?.address?.line1) chips.push(`<button type="button" class="chip" data-fill="last">My last order details</button>`);
   if (!chips.length) return "";
   return `
@@ -280,6 +279,7 @@ dlg.addEventListener("click", (e) => {
   if (!act) return;
   const id = e.target.closest("[data-item]")?.dataset.item;
   const item = state.cart.items.find((i) => String(i.variantId) === id);
+  if (!item && ["inc", "dec", "remove"].includes(act)) return render(); // clicked a line that already changed
   try {
     if (act === "inc") setQty(item.variantId, item.quantity + 1);
     else if (act === "dec") setQty(item.variantId, item.quantity - 1);
@@ -325,7 +325,7 @@ dlg.addEventListener("submit", async (e) => {
     placedOrder = await placeOrder(payload);
     // Remember the contact details for the next order, and file the address away
     // when asked. Neither should stop an order that already went through.
-    writeStored(LAST_DETAILS_KEY, { email: payload.email, address: { ...payload.shippingAddress } });
+    if (!state.user) writeStored(LAST_DETAILS_KEY, { email: payload.email, address: { ...payload.shippingAddress } });
     if (state.user && fields.saveAddress) {
       api("auth/me/addresses", { method: "POST", body: { ...payload.shippingAddress, label: fields.addressLabel || "" } })
         .then(setUser)
