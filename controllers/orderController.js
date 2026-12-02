@@ -3,7 +3,7 @@ import { models } from "../db/index.js";
 import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
 
 const { Product, Order, ShippingRate } = models;
-const PAYMENT_PROVIDERS = new Set(["cod", "gcash", "maya", "stripe", "paypal"]);
+const PAYMENT_PROVIDERS = new Set(["cod", "gcash"]);
 
 export const ORDER_STATUSES = ["pending", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"];
 export const PAYMENT_STATUSES = ["unpaid", "paid", "partially_paid", "refunded"];

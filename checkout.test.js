@@ -68,6 +68,17 @@ const orderBody = (variantId, quantity = 1) => ({
   shippingAddress: { recipientName: "Ana", phone: "0917", line1: "1 Street", city: "Pasig", province: "NCR", postalCode: "1600", region: "Metro Manila" },
 });
 
+test("checkout accepts cod and gcash, rejects removed payment methods", { skip }, async () => {
+  const { variantId } = await productWithStock("PAY-1", 3);
+  const gcash = await client()("/orders", { method: "POST", body: { ...orderBody(variantId), paymentProvider: "gcash" } });
+  assert.equal(gcash.status, 201);
+  assert.equal(gcash.body.payments[0].provider, "gcash");
+  for (const provider of ["maya", "stripe", "paypal"]) {
+    const res = await client()("/orders", { method: "POST", body: { ...orderBody(variantId), paymentProvider: provider } });
+    assert.equal(res.status, 400, `${provider} should be rejected`);
+  }
+});
+
 test("two shoppers racing for the last unit: exactly one gets it", { skip }, async () => {
   const { product, variantId } = await productWithStock("RACE-1", 1);
   const results = await Promise.all([1, 2, 3].map(() => client()("/orders", { method: "POST", body: orderBody(variantId) })));

@@ -771,6 +771,31 @@ fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
 .done .muted.small { margin-bottom: 10px; }
 .done .btn { margin-top: 10px; }
 
+/* mock GCash payment (demo store) */
+.gcash-pay {
+  margin: 6px auto 4px;
+  padding: 16px;
+  max-width: 320px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: #022d62;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.gcash-pay-title {
+  font-size: var(--t-h3);
+  font-weight: 700;
+  color: #022d62;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gcash-pay .muted.small { color: #4a5a74; margin: 0; }
+.gcash-qr { width: 180px; height: 180px; }
+.gcash-amount { font-size: var(--t-lead); margin: 2px 0; }
+
 /* ---- account, orders, wishlist ---- */
 
 .acct-section { padding: 20px 24px; }
