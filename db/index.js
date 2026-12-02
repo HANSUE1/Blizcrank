@@ -10,6 +10,7 @@ import Review from "./models/Review.js";
 import Cart from "./models/Cart.js";
 import Order from "./models/Order.js";
 import NewsletterSubscriber from "./models/NewsletterSubscriber.js";
+import Media from "./models/Media.js";
 
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/blitzcrank";
 
@@ -28,7 +29,7 @@ export async function disconnect() {
 
 // Import models from here, not from the model files, so every model is registered.
 export const models = {
-  User, Session, Category, Brand, Product, Banner, ShippingRate, Review, Cart, Order, NewsletterSubscriber,
+  User, Session, Category, Brand, Product, Banner, ShippingRate, Review, Cart, Order, NewsletterSubscriber, Media,
 };
 
 export { mongoose };

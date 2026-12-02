@@ -17,7 +17,7 @@ function StockCell({ stock }) {
   return <>{stock <= LOW && <span className="pill warn" style={{ marginRight: 8 }}>Low</span>}{stock}</>;
 }
 
-export default function Products({ catalog }) {
+export default function Products({ catalog, onCatalogChange }) {
   const [products, setProducts] = useState(null);
   const [editing, setEditing] = useState(null); // null = closed, {} = new product
   const [search, setSearch] = useState("");
@@ -38,7 +38,7 @@ export default function Products({ catalog }) {
     setEditing(null);
     setError("");
     setMessage(`${form.name} was ${id ? "updated" : "added"}.`);
-    await load().catch((err) => setError(err.message));
+    await Promise.all([load(), onCatalogChange?.()]).catch((err) => setError(err.message));
   }
 
   async function remove(product) {
@@ -48,7 +48,7 @@ export default function Products({ catalog }) {
     try {
       await request(`/api/products/${product._id}`, "DELETE");
       setMessage(`${product.name} was deleted.`);
-      await load();
+      await Promise.all([load(), onCatalogChange?.()]).catch((err) => setError(err.message));
     } catch (err) {
       setError(err.message);
     }
