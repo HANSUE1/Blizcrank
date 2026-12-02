@@ -7,6 +7,10 @@ import { connect, mongoose, models } from "./db/index.js";
 import { attachUser } from "./middleware/auth.js";
 import { catalogRoutes } from "./routes/catalogRoutes.js";
 import { productRoutes } from "./routes/productRoutes.js";
+<<<<<<< HEAD
+=======
+import { mediaRoutes } from "./routes/mediaRoutes.js";
+>>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 import { authRoutes } from "./routes/authRoutes.js";
 import { orderRoutes } from "./routes/orderRoutes.js";
 import { userRoutes } from "./routes/userRoutes.js";
@@ -26,6 +30,10 @@ app.use("/api", express.json({ limit: "200kb" }), attachUser(models));
 
 app.use("/api/catalog", catalogRoutes);
 app.use("/api/products", productRoutes);
+<<<<<<< HEAD
+=======
+app.use("/media", mediaRoutes);
+>>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 app.use("/api/auth", authRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/users", userRoutes);

@@ -42,6 +42,7 @@ function sizeHTML({ size, view }) {
 }
 
 function creditHTML(s) {
+  if (!s.credit?.page) return ""; // uploaded photos carry no credit line
   const size = `${s.width} × ${s.height} px`;
   const note = s.note ? `${esc(s.note)} ` : "";
   const c = s.credit;

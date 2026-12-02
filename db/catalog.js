@@ -51,7 +51,11 @@ export function buildCatalog({ products, categories, brands, banners, rates }, f
       variants,
       specs: doc.specs ?? [],
       look: old?.look,
-      images: old?.images ?? [],
+      // Photos the admin uploaded (or attached by path) live on the product;
+      // products that never had any edited keep the seeded gallery.
+      images: doc.images?.length
+        ? doc.images.map((i) => ({ ...i, thumb: i.thumb || i.url, full: i.full || i.url, credit: i.credit ?? null }))
+        : old?.images ?? [],
       reviews: [],
     };
   };
