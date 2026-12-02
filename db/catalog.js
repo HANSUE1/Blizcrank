@@ -19,7 +19,8 @@ export function buildCatalog({ products, categories, brands, banners, rates }, f
     const isSale = doc.badge === "sale"; // its label follows the price, which an admin can edit
     const variants = doc.variants.map(({ _id, ...v }) => {
       const known = oldVariant.get(String(v.sku).toUpperCase());
-      return { ...known, ...v, compareAtCents: oldPrice(v), options: v.options ?? {}, id: known?.id ?? String(_id) };
+      // id: the storefront's key (carts and photos use it); oid: the database id orders are placed with.
+      return { ...known, ...v, compareAtCents: oldPrice(v), options: v.options ?? {}, id: known?.id ?? String(_id), oid: String(_id) };
     });
     const defaultIndex = doc.variants.findIndex((v) => String(v._id) === String(doc.defaultVariantId));
     return {

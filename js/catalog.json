@@ -24,7 +24,7 @@
       "badge": "sale", "badgeLabel": "-13% Off", "isPreorder": false, "releaseDate": null,
       "priceCents": 5499500, "compareAtCents": 6299500, "fromPriceCents": 5499500, "variantCount": 2,
       "createdAt": "2025-01-02T00:00:00Z", "rating": 4.7, "reviewCount": 188,
-      "stock": 19, "inStock": true, "defaultVariantId": 2, "imageUrl": null,
+      "stock": 19, "inStock": true, "defaultVariantId": 2, "imageUrl": "images/thumbs/msi-katana-15-1.webp",
       "card": {"art": "laptop", "color": "#d98a8a", "bg": "linear-gradient(140deg,#4a3328 0%,#241812 55%,#140d09 100%)"},
       "variants": [
         {"id": 2, "sku": "MSI-KAT15-5060-16", "name": "16GB / 512GB", "options": {"ram":"16GB","storage":"512GB"}, "priceCents": 5499500, "compareAtCents": 6299500, "isDefault": true, "stock": 16, "inStock": true},
@@ -32,7 +32,11 @@
       ],
       "specs": [{"key":"gpu","label":"GPU","value":"RTX 5060","unit":null},{"key":"screen_size_in","label":"Screen size","value":"15.6","unit":"in"},{"key":"refresh_rate_hz","label":"Refresh rate","value":"144","unit":"Hz"},{"key":"ram_gb","label":"Memory","value":"16","unit":"GB"}],
       "look": {"summary": "A black 15.6-inch laptop, 35.9 cm wide and 2.55 cm thick. The keyboard glows in four RGB zones and carries a dedicated Copilot key.", "details": [["Colour", "Black"], ["Size", "35.9 × 26.2 × 2.55 cm"], ["Weight", "2.4 kg with battery"], ["Keyboard", "4-zone RGB with Copilot key"], ["Ports", "USB-C, 3 × USB-A, HDMI 2.1, Ethernet, headphone/mic combo"]], "size": [359, 262], "view": "Seen from above, closed", "sources": ["https://ecommerce.datablitz.com.ph/products/msi-katana-15-hx-b14wfk-252ph-gaming-laptop-black-15-6-qhd-2560x1440-165hz-core-i9-14900hx-16gb-ram-512gb-ssd-rtx-5060-windows-11-home-msi-essential-backpack-msi-m99-pro-gaming-mouse"]},
-      "images": [],
+      "images": [
+        {"url": "images/maker/msi-katana-15-1.webp", "thumb": "images/thumbs/msi-katana-15-1.webp", "alt": "Open from the front, screen lit with the MSI dragon shield, keyboard glowing in blue and purple", "isPrimary": true, "sortOrder": 0, "full": "images/maker/msi-katana-15-1.webp", "width": 1000, "height": 800, "credit": {"name": "MSI", "page": "https://www.msi.com/Laptop/Katana-15-HX-B14WX/Gallery"}},
+        {"url": "images/maker/msi-katana-15-2.webp", "thumb": "images/thumbs/msi-katana-15-2.webp", "alt": "Seen from above: full keyboard with 4-zone RGB backlight and touchpad", "isPrimary": false, "sortOrder": 1, "full": "images/maker/msi-katana-15-2.webp", "width": 1000, "height": 800, "credit": {"name": "MSI", "page": "https://www.msi.com/Laptop/Katana-15-HX-B14WX/Gallery"}},
+        {"url": "images/maker/msi-katana-15-3.webp", "thumb": "images/thumbs/msi-katana-15-3.webp", "alt": "Closed lid from behind at an angle, with rear vents and the MSI shield on the lid", "isPrimary": false, "sortOrder": 2, "full": "images/maker/msi-katana-15-3.webp", "width": 1000, "height": 800, "credit": {"name": "MSI", "page": "https://www.msi.com/Laptop/Katana-15-HX-B14WX/Gallery"}}
+      ],
       "reviews": []
     },
     {
@@ -251,12 +255,16 @@
       "badge": null, "badgeLabel": null, "isPreorder": false, "releaseDate": null,
       "priceCents": 1399500, "compareAtCents": null, "fromPriceCents": 1399500, "variantCount": 1,
       "createdAt": "2025-01-14T00:00:00Z", "rating": 0, "reviewCount": 0,
-      "stock": 8, "inStock": true, "defaultVariantId": 20, "imageUrl": null,
+      "stock": 8, "inStock": true, "defaultVariantId": 20, "imageUrl": "images/thumbs/msi-mag-b650-tomahawk-wifi-1.webp",
       "card": {"art": "motherboard", "color": "#9fb2cf", "bg": "linear-gradient(140deg,#2a3346 0%,#151b28 55%,#0c1018 100%)"},
       "variants": [{"id": 20, "sku": "MSI-MAG-B650-TMHWK-WIFI", "name": "Standard", "options": {}, "priceCents": 1399500, "compareAtCents": null, "isDefault": true, "stock": 8, "inStock": true}],
       "specs": [{"key":"socket","label":"Socket","value":"AM5","unit":null},{"key":"chipset","label":"Chipset","value":"B650","unit":null},{"key":"memory_type","label":"Memory type","value":"DDR5","unit":null},{"key":"form_factor","label":"Form factor","value":"ATX","unit":null}],
       "look": {"summary": "An ATX board with three M.2 slots for storage and a separate slot for the Wi-Fi module. The rear panel is dense: nine USB-A ports, one USB-C, HDMI, DisplayPort and 2.5G Ethernet.", "details": [["M.2 storage", "3 slots, 2280 or 2260 drives"], ["Rear USB", "4 × USB 3.2 Gen 1, 3 × Gen 2, 2 × USB 2.0, 1 × USB-C Gen 2x2"], ["Rear video", "HDMI, DisplayPort"], ["Network", "2.5G Ethernet, Wi-Fi 6E, Bluetooth 5.2"]], "sources": ["https://ecommerce.datablitz.com.ph/products/msi-mag-b650-tomahawk-wifi-amd-motherboard"]},
-      "images": [],
+      "images": [
+        {"url": "images/maker/msi-mag-b650-tomahawk-wifi-1.webp", "thumb": "images/thumbs/msi-mag-b650-tomahawk-wifi-1.webp", "alt": "Board at an angle: black heatsinks over the power stages and M.2 slots, AM5 socket, four DIMM slots", "isPrimary": true, "sortOrder": 0, "full": "images/maker/msi-mag-b650-tomahawk-wifi-1.webp", "width": 1000, "height": 800, "credit": {"name": "MSI", "page": "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/Gallery"}},
+        {"url": "images/maker/msi-mag-b650-tomahawk-wifi-2.webp", "thumb": "images/thumbs/msi-mag-b650-tomahawk-wifi-2.webp", "alt": "Board seen flat from the front, with TOMAHAWK lettering on the chipset heatsink", "isPrimary": false, "sortOrder": 1, "full": "images/maker/msi-mag-b650-tomahawk-wifi-2.webp", "width": 1000, "height": 800, "credit": {"name": "MSI", "page": "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/Gallery"}},
+        {"url": "images/maker/msi-mag-b650-tomahawk-wifi-3.webp", "thumb": "images/thumbs/msi-mag-b650-tomahawk-wifi-3.webp", "alt": "Rear I/O panel: HDMI, DisplayPort, USB-A and USB-C ports, 2.5G Ethernet, Wi-Fi antenna mounts and audio jacks", "isPrimary": false, "sortOrder": 2, "full": "images/maker/msi-mag-b650-tomahawk-wifi-3.webp", "width": 1000, "height": 800, "credit": {"name": "MSI", "page": "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/Gallery"}}
+      ],
       "reviews": []
     },
     {

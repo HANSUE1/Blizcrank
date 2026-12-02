@@ -73,9 +73,9 @@ js/art.js, util.js    product line art and icons; formatting/dialog helpers
 - Customer accounts: profile, password change, saved addresses, order history
 - Guest checkout: order lookup by order number + email, no account needed
 - Server-validated checkout: prices, shipping and stock are recomputed on the server; placing an order reserves stock, cancelling restores it
-- Admin panel with three tabs: Products, Orders and Users
+- Admin panel with three screens: Orders (opens first, grouped by what to do next), Products and Customers and staff
 - Create, read, update and delete products on the admin page (saved to MongoDB)
-- Order management: filter by status, change order/payment/shipment status, add carrier and tracking, delete orders
+- Order management: tabs for to fulfil, shipped, delivered and closed, change order/payment/shipment status, add carrier and tracking, delete orders
 - User management: search, change roles, delete accounts (self-deletion and losing the last admin are blocked)
 - Browse the full product catalog, categories and brands
 - Search, filter and sort products client-side
@@ -83,6 +83,8 @@ js/art.js, util.js    product line art and icons; formatting/dialog helpers
 - Shopping cart with quantity management (persisted in `localStorage`)
 - Wishlist (persisted in `localStorage`)
 - Shipping region selection and cost estimation
+- Newsletter sign-up, stored once per address
+- Sign-in lockout: 10 failed attempts from one IP for one email locks it for 15 minutes
 
 ### API surface
 
@@ -98,9 +100,13 @@ js/art.js, util.js    product line art and icons; formatting/dialog helpers
 | `POST/PUT/DELETE /api/products...` | admin | product CRUD |
 | `GET/PATCH/DELETE /api/users...` | admin | user management |
 | `GET /api/catalog` | public | storefront catalog |
+| `POST /api/newsletter` | public | newsletter sign-up |
 
 ## What does not work (requires a backend)
 
 - Real payment processing
 - Coupons
 - Newsletter subscription storage (stored locally only)
+### Tests
+
+`npm test` runs the storefront unit tests and the checkout integration tests. The integration tests need a local MongoDB at `mongodb://127.0.0.1:27017` (or `TEST_MONGODB_URI`); they use and drop the `blitzcrank_test_checkout` database, never Atlas, and are skipped when no database is reachable.

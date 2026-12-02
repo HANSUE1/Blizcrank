@@ -4,12 +4,18 @@ import { esc, money, fmtDate, starsHTML } from "./util.js";
 import { art, CART_ICON, HEART_ICON } from "./art.js";
 import { state } from "./store.js";
 
+// Each product sits on one of three light fields (its photo is shot on white, so it prints onto the field),
+// on black when the photo was shot on black, or on navy when there is only line art. Stable per product.
+const FIELDS = ["field-cream", "field-mist", "field-steel"];
+export const fieldClass = (p) =>
+  !p.imageUrl ? "field-navy" : p.images[0]?.dark ? "field-black" : FIELDS[p.id % FIELDS.length];
+
 // Photo when there is one, otherwise line art. Pass null to force line art.
 export function mediaHTML(p, imageUrl = p.imageUrl) {
   if (imageUrl) {
     return `<div class="media-bg is-photo${p.images[0]?.dark ? " is-dark" : ""}"><img class="product-art" src="${esc(imageUrl)}" alt="" loading="lazy" /></div>`;
   }
-  return `<div class="media-bg" style="background:${esc(p.card.bg || "#141c30")}">${art(p.card.art, esc(p.card.color))}</div>`;
+  return `<div class="media-bg">${art(p.card.art, esc(p.card.color))}</div>`;
 }
 
 export function priceHTML(p) {
@@ -43,9 +49,8 @@ export function cardHTML(p) {
   const lowStock = p.inStock && !p.isPreorder && p.stock <= 3 ? `<p class="card-note is-warn">Only ${p.stock} left</p>` : "";
   return (
     `<article class="card" data-slug="${esc(p.slug)}">` +
-      `<div class="card-media">` +
-        `<button class="card-open" type="button" data-action="open" aria-label="Quick view: ${esc(p.name)}">${mediaHTML(p)}` +
-          `<span class="quick-view" aria-hidden="true">Quick view</span></button>` +
+      `<div class="card-media ${fieldClass(p)}">` +
+        `<button class="card-open" type="button" data-action="open" aria-label="Quick view: ${esc(p.name)}">${mediaHTML(p)}</button>` +
         badge +
         `<button class="wish-toggle${wished ? " is-wished" : ""}" type="button" data-action="wish" ` +
           `aria-label="${wished ? "Remove from" : "Add to"} wishlist" aria-pressed="${wished}">${HEART_ICON}</button>` +
@@ -73,10 +78,8 @@ export function renderRail(id, products) {
 }
 
 export function railProducts() {
-  const byNewest = [...state.products].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "") || b.id - a.id);
   const discount = (p) => (p.compareAtCents ? p.priceCents / p.compareAtCents : 1);
   return {
-    new: byNewest.filter((p) => !p.isPreorder).slice(0, 10),
     deals: state.products.filter((p) => p.compareAtCents && p.inStock).sort((a, b) => discount(a) - discount(b)),
     preorders: state.products.filter((p) => p.isPreorder),
   };
@@ -126,10 +129,11 @@ function visibleProducts() {
 
 let shownSlugs = null;
 
-export function renderCatalog() {
+// force: redraw even when the same products are shown (their stock or price changed).
+export function renderCatalog(force = false) {
   const list = visibleProducts();
   const slugs = list.map((p) => p.slug).join();
-  if (slugs !== shownSlugs) { // typing often leaves the results unchanged; do not rebuild and re-animate them
+  if (force || slugs !== shownSlugs) { // typing often leaves the results unchanged; do not rebuild and re-animate them
     shownSlugs = slugs;
     document.getElementById("product-grid").innerHTML = list.map(cardHTML).join("");
   }
@@ -144,8 +148,7 @@ export function renderCatalog() {
     document.body.classList.toggle("is-browsing", browsing);
     document.getElementById("catalog").scrollIntoView({ behavior: "instant", block: "start" });
   }
-  document.getElementById("featured-title").innerHTML = !browsing ? 'Shop all <span class="gold">gear</span>'
-    : q ? `Results for <span class="gold">“${esc(q)}”</span>` : `<span class="gold">${esc(label)}</span>`;
+  document.getElementById("featured-title").textContent = !browsing ? "All gear" : q ? `Results for “${q}”` : label;
   document.getElementById("catalog-sub").textContent =
     `${browsing && !q ? "" : label + " · "}${list.length} product${list.length === 1 ? "" : "s"}`;
 

@@ -1,9 +1,9 @@
 import { models } from "../db/index.js";
+import { fail } from "./input.js";
 import { CATEGORY_ART } from "../js/art.js";
 
 const { Product, Category, Brand } = models;
 
-const fail = (status, message) => Object.assign(new Error(message), { status });
 const isAmount = (n) => Number.isSafeInteger(n) && n >= 0;
 
 export const slugify = (name) =>

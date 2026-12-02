@@ -66,6 +66,7 @@ export async function loadCatalog() {
   state.rates = data.rates;
   const saved = readPrefs().region;
   state.region = state.rates.some((x) => x.region === saved) ? saved : null;
+  emit("catalog");
 }
 
 // ---- cart ----------------------------------------------------------------------
@@ -89,6 +90,7 @@ function computeQuote(saved) {
     const v = found ?? REMOVED_VARIANT;
     return {
       variantId: ci.variantId,
+      oid: found?.oid,
       productName: p.name,
       variantName: v.name,
       quantity: ci.quantity,

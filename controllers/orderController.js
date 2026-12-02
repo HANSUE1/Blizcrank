@@ -1,10 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { models } from "../db/index.js";
+import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
 
 const { Product, Order, ShippingRate } = models;
-
-const fail = (status, message) => Object.assign(new Error(message), { status });
-const str = (v, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const PAYMENT_PROVIDERS = new Set(["cod", "gcash", "maya", "stripe", "paypal"]);
 
 export const ORDER_STATUSES = ["pending", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"];
@@ -35,7 +33,7 @@ function readItems(body) {
   const items = body.items.map((i) => {
     const variantId = String(i?.variantId ?? "");
     const quantity = Number(i?.quantity);
-    if (!/^[0-9a-f]{24}$/.test(variantId)) throw fail(400, "Your cart contains an item that is no longer sold.");
+    if (!isObjectId(variantId)) throw fail(400, "Your cart contains an item that is no longer sold.");
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw fail(400, "Quantity must be between 1 and 99.");
     return { variantId, quantity };
   });
@@ -48,7 +46,7 @@ function readItems(body) {
   }, []);
 }
 
-function readShippingAddress(body, email) {
+function readShippingAddress(body) {
   const a = body?.shippingAddress;
   const address = {
     recipientName: str(a?.recipientName, 120),
@@ -68,16 +66,15 @@ function readShippingAddress(body, email) {
 }
 
 async function loadOrderItems(requested) {
-  const products = await Product.find({ "variants._id": { $in: requested.map((i) => i.variantId) } });
-  const items = [];
-  const byProduct = new Map();  for (const { variantId, quantity } of requested) {
+  const products = await Product.find({ "variants._id": { $in: requested.map((i) => i.variantId) }, isActive: { $ne: false } }).lean();
+  return requested.map(({ variantId, quantity }) => {
     const product = products.find((p) => p.variants.some((v) => String(v._id) === variantId));
     const variant = product?.variants.find((v) => String(v._id) === variantId);
     if (!variant) throw fail(400, "Your cart contains an item that is no longer sold.");
     if (variant.stock < quantity) {
       throw fail(409, `Only ${variant.stock} left of ${product.name} (${variant.name}).`);
     }
-    items.push({
+    return {
       productId: product._id,
       productSlug: product.slug,
       productName: product.name,
@@ -87,56 +84,68 @@ async function loadOrderItems(requested) {
       quantity,
       unitPriceCents: variant.priceCents,
       lineTotalCents: variant.priceCents * quantity,
-    });
-    byProduct.set(String(product._id), product);
-  }
-  return { items, byProduct };
+    };
+  });
 }
 
-async function decrementStock(byProduct, items) {
-  for (const product of byProduct.values()) {
-    for (const item of items.filter((i) => String(i.productId) === String(product._id))) {
-      const variant = product.variants.find((v) => String(v._id) === String(item.variantId));
-      variant.stock -= item.quantity;
-      variant.inStock = variant.stock > 0;
-    }
-    product.stock = product.variants.reduce((sum, v) => sum + v.stock, 0);
-    product.inStock = product.stock > 0;
-    await product.save();
-  }
+// ---- stock ---------------------------------------------------------------------
+// Each line is taken with one conditional $inc, so two shoppers racing for the last
+// unit cannot both get it, and a concurrent admin edit is never overwritten.
+
+// Recomputes the stored totals (variant and product inStock, product stock) from the variant stock.
+function syncStockTotals(items) {
+  const ids = [...new Set(items.map((i) => String(i.productId)))];
+  return Product.updateMany({ _id: { $in: ids } }, [
+    { $set: { variants: { $map: { input: "$variants", as: "v", in: { $mergeObjects: ["$$v", { inStock: { $gt: ["$$v.stock", 0] } }] } } } } },
+    { $set: { stock: { $sum: "$variants.stock" } } },
+    { $set: { inStock: { $gt: ["$stock", 0] } } },
+  ], { updatePipeline: true });
 }
 
-async function restoreStock(order) {
-  const products = await Product.find({ _id: { $in: order.items.map((i) => i.productId) } });
-  for (const product of products) {
-    for (const item of order.items.filter((i) => String(i.productId) === String(product._id))) {
-      const variant = product.variants.find((v) => String(v._id) === String(item.variantId));
-      if (!variant) continue;
-      variant.stock += item.quantity;
-      variant.inStock = variant.stock > 0;
-    }
-    product.stock = product.variants.reduce((sum, v) => sum + v.stock, 0);
-    product.inStock = product.stock > 0;
-    await product.save();
+async function releaseStock(items) {
+  for (const i of items) {
+    await Product.updateOne({ _id: i.productId, "variants._id": i.variantId }, { $inc: { "variants.$.stock": i.quantity } });
   }
+  await syncStockTotals(items);
 }
+
+// Takes stock for every line or for none: when one line cannot be filled, the lines already taken go back.
+export async function reserveStock(items) {
+  const taken = [];
+  for (const i of items) {
+    const { modifiedCount } = await Product.updateOne(
+      { _id: i.productId, variants: { $elemMatch: { _id: i.variantId, stock: { $gte: i.quantity } } } },
+      { $inc: { "variants.$.stock": -i.quantity } },
+    );
+    if (!modifiedCount) {
+      await releaseStock(taken);
+      throw fail(409, `Not enough stock left of ${i.productName} (${i.variantName}).`);
+    }
+    taken.push(i);
+  }
+  await syncStockTotals(items);
+}
+
+const CLOSED = ["cancelled", "refunded"];
+const IN_WAREHOUSE = ["pending", "paid", "processing"]; // stock reserved, goods not yet sent
 
 // ---- checkout (guests allowed) --------------------------------------------------
 
 export async function createOrder(req, res) {
   const requested = readItems(req.body);
   const email = str(req.body?.email).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, "Enter a valid email address.");
+  if (!EMAIL_RE.test(email)) throw fail(400, "Enter a valid email address.");
   const provider = str(req.body?.paymentProvider, 20);
   if (!PAYMENT_PROVIDERS.has(provider)) throw fail(400, "Choose a payment method.");
-  const shippingAddress = readShippingAddress(req.body, email);
+  const shippingAddress = readShippingAddress(req.body);
 
-  const rate = await ShippingRate.findOne({ region: shippingAddress.region });
+  const rate = await ShippingRate.findOne({ region: shippingAddress.region, isActive: { $ne: false } });
   if (!rate) throw fail(400, "We do not ship to that region.");
 
-  const { items, byProduct } = await loadOrderItems(requested);
+  const items = await loadOrderItems(requested);
   const quote = quoteOrder(items, rate);
 
+  await reserveStock(items);
   let order;
   for (let tries = 0; !order; tries++) {
     try {
@@ -160,10 +169,10 @@ export async function createOrder(req, res) {
       });
     } catch (err) {
       if (err.code === 11000 && tries < 3) continue; // order number collision: try another
+      await releaseStock(items);
       throw err;
     }
   }
-  await decrementStock(byProduct, items);
   res.status(201).json(order);
 }
 
@@ -183,7 +192,7 @@ export async function lookupOrder(req, res) {
 }
 
 async function findOrder(id) {
-  const order = /^[0-9a-f]{24}$/.test(id) ? await Order.findById(id) : await Order.findOne({ orderNumber: id.toUpperCase() });
+  const order = isObjectId(id) ? await Order.findById(id) : await Order.findOne({ orderNumber: id.toUpperCase() });
   if (!order) throw fail(404, "Order not found.");
   return order;
 }
@@ -215,10 +224,11 @@ export async function updateOrder(req, res) {
   if (body.status !== undefined && !nextStatus) throw fail(400, "Unknown order status.");
   if (body.paymentStatus !== undefined && !nextPayment) throw fail(400, "Unknown payment status.");
 
-  // Cancelling or refunding puts reserved stock back; un-cancelling does not re-take it.
-  const wasOpen = !["cancelled", "refunded"].includes(order.status);
-  const nowClosed = ["cancelled", "refunded"].includes(nextStatus ?? order.status);
-  if (wasOpen && nowClosed) await restoreStock(order);
+  // Closing an order puts its stock back; reopening takes it again (409 when it has sold out since).
+  const wasOpen = !CLOSED.includes(order.status);
+  const willBeOpen = !CLOSED.includes(nextStatus ?? order.status);
+  if (wasOpen && !willBeOpen) await releaseStock(order.items);
+  if (!wasOpen && willBeOpen) await reserveStock(order.items);
 
   if (nextStatus) order.status = nextStatus;
   if (nextPayment) order.paymentStatus = nextPayment;
@@ -234,8 +244,11 @@ export async function updateOrder(req, res) {
   const shipmentStatus = inSet(SHIPMENT_STATUSES, str(body.shipmentStatus, 20));
   if (carrier !== undefined || trackingNumber !== undefined || body.shipmentStatus !== undefined) {
     if (body.shipmentStatus !== undefined && !shipmentStatus) throw fail(400, "Unknown shipment status.");
-    let shipment = order.shipments[order.shipments.length - 1];
-    if (!shipment) {
+    const shipment = order.shipments[order.shipments.length - 1];
+    const nothingToTrack = !carrier && !trackingNumber && (shipmentStatus ?? "pending") === "pending";
+    if (!shipment && nothingToTrack) {
+      // The admin form always sends these fields; an empty one is not a shipment.
+    } else if (!shipment) {
       // Push fully formed: the pushed plain object is not the same reference as the stored subdocument.
       order.shipments.push({
         carrier: carrier ?? null,
@@ -254,15 +267,20 @@ export async function updateOrder(req, res) {
   }
 
   if (body.notes !== undefined) order.notes = str(body.notes, 500);
-  await order.save();
+  try {
+    await order.save();
+  } catch (err) {
+    // Undo the stock change made above, so stock and order status stay in step.
+    if (wasOpen && !willBeOpen) await reserveStock(order.items).catch(() => {});
+    if (!wasOpen && willBeOpen) await releaseStock(order.items);
+    throw err;
+  }
   res.json(order);
 }
 
 export async function deleteOrder(req, res) {
   const order = await findOrder(req.params.id);
-  if (!["cancelled", "refunded"].includes(order.status) && order.status !== "delivered") {
-    await restoreStock(order); // a live order still holds stock
-  }
+  if (IN_WAREHOUSE.includes(order.status)) await releaseStock(order.items); // shipped goods do not come back
   await order.deleteOne();
   res.status(204).end();
 }

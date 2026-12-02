@@ -1,16 +1,20 @@
 import { models } from "../db/index.js";
+import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
 
 const { User, Session } = models;
 
-const fail = (status, message) => Object.assign(new Error(message), { status });
-const str = (v, max = 254) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLES = new Set(["customer", "admin", "student"]);
 
 const listProjection = { passwordHash: 0 };
 
+// Admins never need a password hash, so it is never sent.
+function withoutHash(user) {
+  const { passwordHash, ...rest } = user.toObject({ virtuals: true });
+  return rest;
+}
+
 async function findUser(id) {
-  const user = /^[0-9a-f]{24}$/.test(id) ? await User.findById(id) : null;
+  const user = isObjectId(id) ? await User.findById(id) : null;
   if (!user) throw fail(404, "User not found.");
   return user;
 }
@@ -30,7 +34,7 @@ export async function listUsers(req, res) {
 // READ one
 export async function getUser(req, res) {
   const user = await findUser(req.params.id);
-  res.json(user.toObject({ virtuals: true }));
+  res.json(withoutHash(user));
 }
 
 // UPDATE
@@ -60,7 +64,7 @@ export async function updateUser(req, res) {
   }
   user.set(patch);
   await user.save(); // duplicate email -> E11000 -> 409
-  res.json(user.toObject({ virtuals: true }));
+  res.json(withoutHash(user));
 }
 
 // DELETE
