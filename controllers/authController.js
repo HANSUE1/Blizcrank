@@ -1,14 +1,37 @@
 import { models } from "../db/index.js";
+import { fail, str, EMAIL_RE } from "./input.js";
 import { hashPassword, verifyPassword } from "../db/password.js";
 import { newToken, hashToken, setSessionCookie, clearSessionCookie, SESSION_COOKIE, parseCookies } from "../middleware/auth.js";
 
 const { User, Session } = models;
 
-const fail = (status, message) => Object.assign(new Error(message), { status });
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const str = (v, max = 254) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const passwordProblem = (pw) =>
-  typeof pw !== "string" || pw.length < 8 ? "Password must be at least 8 characters." : null;
+// Passwords are used exactly as typed: never trimmed, so spaces at either end still count.
+const MAX_PASSWORD = 200;
+const pw = (v) => (typeof v === "string" && v.length <= MAX_PASSWORD ? v : "");
+const passwordProblem = (p) =>
+  typeof p !== "string" || p.length < 8 ? "Password must be at least 8 characters."
+  : p.length > MAX_PASSWORD ? `Password must be at most ${MAX_PASSWORD} characters.` : null;
+
+// Compared against when the email is unknown, so a wrong email takes as long as a wrong password.
+const DUMMY_HASH = hashPassword("not-a-real-password");
+
+// ---- brute-force limit ---------------------------------------------------------
+// shortcut: kept in memory, so it resets on restart and is per process; move it to MongoDB if the app runs on several servers.
+const FAIL_WINDOW = 15 * 60e3;
+const MAX_FAILS = 10;
+const fails = new Map(); // "ip|email" -> { count, since }
+
+function failsFor(key, now = Date.now()) {
+  const f = fails.get(key);
+  if (f && now - f.since > FAIL_WINDOW) fails.delete(key);
+  return fails.get(key)?.count ?? 0;
+}
+
+function noteFail(key, now = Date.now()) {
+  if (fails.size > 10000) for (const [k, f] of fails) if (now - f.since > FAIL_WINDOW) fails.delete(k);
+  if (failsFor(key, now)) fails.get(key).count++;
+  else fails.set(key, { count: 1, since: now });
+}
 
 export function publicUser(user) {
   return {
@@ -57,9 +80,15 @@ export async function register(req, res) {
 
 export async function login(req, res) {
   const email = str(req.body?.email).toLowerCase();
+  const key = `${req.ip}|${email}`;
+  if (failsFor(key) >= MAX_FAILS) throw fail(429, "Too many failed sign-ins. Wait 15 minutes and try again.");
   const user = await User.findOne({ email });
-  const ok = user && (await verifyPassword(str(req.body?.password, 200), user.passwordHash));
-  if (!ok) throw fail(401, "Wrong email or password.");
+  const ok = await verifyPassword(pw(req.body?.password), user?.passwordHash ?? (await DUMMY_HASH));
+  if (!user || !ok) {
+    noteFail(key);
+    throw fail(401, "Wrong email or password.");
+  }
+  fails.delete(key);
   await startSession(res, user);
   res.json(publicUser(user));
 }
@@ -89,7 +118,7 @@ export async function updateProfile(req, res) {
 
 export async function changePassword(req, res) {
   const user = await User.findById(req.user._id);
-  if (!(await verifyPassword(str(req.body?.currentPassword, 200), user.passwordHash))) {
+  if (!(await verifyPassword(pw(req.body?.currentPassword), user.passwordHash))) {
     throw fail(400, "Your current password is wrong.");
   }
   const problem = passwordProblem(req.body?.newPassword);

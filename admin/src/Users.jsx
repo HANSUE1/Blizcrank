@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { request, dateOf } from "./api.js";
 
-const ROLES = ["customer", "admin", "student"];
+const ROLES = [["customer", "Customer"], ["student", "Student"], ["admin", "Admin"]];
 
 export default function Users({ me }) {
   const [users, setUsers] = useState(null);
@@ -9,13 +9,12 @@ export default function Users({ me }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  async function load() {
-    const q = search.trim();
+  async function load(q = search.trim()) {
     setUsers(await request(`/api/users${q ? `?q=${encodeURIComponent(q)}` : ""}`));
   }
 
   useEffect(() => {
-    load().catch((err) => setError(err.message));
+    load().catch((err) => setError(`Couldn't load accounts: ${err.message}`));
   }, []);
 
   async function setRole(user, role) {
@@ -24,7 +23,7 @@ export default function Users({ me }) {
     setError("");
     try {
       await request(`/api/users/${user._id}`, "PATCH", { role });
-      setMessage(`${user.email} is now ${role === "admin" ? "an" : "a"} ${role}.`);
+      setMessage(`${user.email} is now ${role === "admin" ? "an" : "a"} ${role}. They sign in again to get the new access.`);
       await load();
     } catch (err) {
       setError(err.message);
@@ -45,44 +44,61 @@ export default function Users({ me }) {
     }
   }
 
+  const all = users ?? [];
+  const admins = all.filter((u) => u.role === "admin").length;
+
   return (
     <>
-      <div className="toolbar">
-        <label>
-          <span>Search</span>
-          <form onSubmit={(e) => { e.preventDefault(); load().catch((err) => setError(err.message)); }}>
-            <input type="search" placeholder="Email or name" value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => load().catch(() => {})} />
-          </form>
-        </label>
-      </div>
+      <header className="title-row">
+        <div>
+          <h1>Customers and staff</h1>
+          <p className="sub">
+            {!users ? "Loading accounts…" : `${all.length} account${all.length === 1 ? "" : "s"}${search.trim() ? " found" : ""}, ${admins} with admin access. Admins can change products, orders and roles.`}
+          </p>
+        </div>
+      </header>
 
-      <p role="status" className="ok">{message}</p>
-      <p role="alert" className="bad">{error}</p>
+      <form className="toolbar" role="search" onSubmit={(e) => { e.preventDefault(); load().catch((err) => setError(err.message)); }}>
+        <label className="sr-only" htmlFor="user-search">Search accounts</label>
+        <input id="user-search" type="search" placeholder="Search email or name" value={search}
+          onChange={(e) => { setSearch(e.target.value); if (!e.target.value) load("").catch(() => {}); }} />
+        <button type="submit" className="btn">Search</button>
+      </form>
 
-      <div className="table-wrap">
+      <p role="status" className="notice ok">{message}</p>
+      <p role="alert" className="notice bad">{error}</p>
+
+      <div className="panel">
         <table>
           <thead>
-            <tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th><th>Actions</th></tr>
+            <tr><th>Account</th><th>Access</th><th>Joined</th><th><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
-            {(users ?? []).map((u) => (
-              <tr key={u._id}>
-                <td data-label="Email" className="name">{u.email}{String(u._id) === String(me._id) ? " (you)" : ""}</td>
-                <td data-label="Name">{[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}</td>
-                <td data-label="Role">
-                  <select value={u.role} onChange={(e) => setRole(u, e.target.value)} aria-label={`Role for ${u.email}`}>
-                    {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </td>
-                <td data-label="Joined">{dateOf(u.createdAt)}</td>
-                <td className="actions">
-                  <button type="button" className="danger" aria-label={`Delete ${u.email}`} onClick={() => remove(u)}>Delete</button>
-                </td>
-              </tr>
-            ))}
+            {!users && [0, 1, 2].map((i) => <tr key={i} className="loading"><td /><td /><td /><td /></tr>)}
+            {all.map((u) => {
+              const isMe = String(u._id) === String(me.id);
+              return (
+                <tr key={u._id}>
+                  <td data-label="Account" className="name">
+                    {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.email}{isMe && <span className="faint"> (you)</span>}
+                    <span className="sub">{u.email}</span>
+                  </td>
+                  <td data-label="Access">
+                    <select value={u.role} disabled={isMe} title={isMe ? "You cannot change your own access." : undefined}
+                      onChange={(e) => setRole(u, e.target.value)} aria-label={`Access for ${u.email}`}>
+                      {ROLES.map(([r, label]) => <option key={r} value={r}>{label}</option>)}
+                    </select>
+                  </td>
+                  <td data-label="Joined" className="muted">{dateOf(u.createdAt)}</td>
+                  <td className="actions">
+                    {!isMe && <button type="button" className="btn text" aria-label={`Delete ${u.email}`} onClick={() => remove(u)}>Delete</button>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-        {users && !users.length && <p className="empty">No accounts found.</p>}
+        {users && !all.length && <p className="empty">No accounts match “{search.trim()}”.</p>}
       </div>
     </>
   );

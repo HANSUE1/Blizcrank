@@ -10,6 +10,7 @@ import { productRoutes } from "./routes/productRoutes.js";
 import { authRoutes } from "./routes/authRoutes.js";
 import { orderRoutes } from "./routes/orderRoutes.js";
 import { userRoutes } from "./routes/userRoutes.js";
+import { newsletterRoutes } from "./routes/newsletterRoutes.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
@@ -28,6 +29,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/newsletter", newsletterRoutes);
 
 // Only these paths are public. Never serve ROOT itself: it holds server code.
 app.get(["/", "/index.html"], (req, res) => res.sendFile("index.html", { root: ROOT }));

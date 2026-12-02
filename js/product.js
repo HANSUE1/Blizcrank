@@ -174,11 +174,11 @@ dlg.addEventListener("click", (e) => {
     try {
       addToCart(variant.id, qty);
       dlg.close();
-      showToast(`<span class="gold">⚡</span> Added ${qty} × ${esc(current.name)} <button class="toast-link" type="button" data-link="#cart">View cart</button>`);
+      showToast(`Added ${qty} × ${esc(current.name)} <button class="toast-link" type="button" data-link="#cart">View cart</button>`);
     } catch (err) { showToast(esc(err.message)); }
   } else if (act === "wish") {
     const added = toggleWish(current.slug);
-    showToast(added ? '<span class="gold">♥</span> Saved to wishlist' : "Removed from wishlist");
+    showToast(added ? "Saved to wishlist" : "Removed from wishlist");
   }
 });
 

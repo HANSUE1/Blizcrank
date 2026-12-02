@@ -1,9 +1,9 @@
-// Homepage sections: category nav + mega menus, hero carousel, category tiles,
-// brand strip, announcement bar, newsletter.
+// Homepage sections: category nav + mega menus, the hero specimen, category list, why-us tiles,
+// brand card, newsletter.
 
-import { esc, reducedMotion } from "./util.js";
-import { state, readStored, writeStored } from "./store.js";
-import { art, categoryArt } from "./art.js";
+import { esc, money } from "./util.js";
+import { state, api } from "./store.js";
+import { fieldClass } from "./cards.js";
 
 // ---- navigation --------------------------------------------------------------
 
@@ -14,16 +14,14 @@ export function renderNav() {
       return `<li class="nav-item"><a class="nav-link" href="#catalog" data-link="#category=${esc(c.slug)}">${esc(c.name)}</a></li>`;
     }
     const kids = c.children.map((k) =>
-      `<li><a href="#catalog" data-link="#category=${esc(k.slug)}" class="mega-link">
-        <span class="mega-icon">${categoryArt(k.slug)}</span><span>${esc(k.name)}</span></a></li>`).join("");
+      `<li><a href="#catalog" data-link="#category=${esc(k.slug)}" class="mega-link">${esc(k.name)}</a></li>`).join("");
     return `<li class="nav-item has-menu">
       <a class="nav-link" href="#catalog" data-link="#category=${esc(c.slug)}" aria-haspopup="true">${esc(c.name)}
         <svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
-      <div class="mega"><div class="mega-inner">
-        <p class="mega-title">${esc(c.name)}</p>
-        <ul class="mega-grid">${kids}</ul>
-        <a class="mega-all" href="#catalog" data-link="#category=${esc(c.slug)}">Shop all ${esc(c.name.toLowerCase())} →</a>
-      </div></div></li>`;
+      <div class="mega">
+        <ul class="mega-list">${kids}</ul>
+        <a class="mega-all" href="#catalog" data-link="#category=${esc(c.slug)}">All ${esc(c.name.toLowerCase())}</a>
+      </div></li>`;
   }).join("");
   el.innerHTML = `
     <ul class="nav-list">
@@ -33,114 +31,140 @@ export function renderNav() {
       <li class="nav-item"><a class="nav-link" href="#catalog" data-link="#preorders">Pre-orders</a></li>
     </ul>
     <ul class="nav-list nav-aux">
-      <li class="nav-item"><button class="nav-link" type="button" data-link="#order-status">Order status</button></li>
+      <li class="nav-item"><button class="nav-link" type="button" data-link="#order-status">Track an order</button></li>
       <li class="nav-item"><button class="nav-link" type="button" data-link="#shipping">Shipping</button></li>
     </ul>`;
 }
 
-// Chips above the catalog grid.
+// Text tabs above the catalog grid.
 export function renderFilterChips() {
   const chips = [["all", "All"], ...state.categories.map((c) => [c.slug, c.name]), ["deals", "Deals"], ["preorders", "Pre-orders"]];
   document.getElementById("filters").innerHTML = chips.map(([slug, name]) =>
     `<button class="filter" type="button" data-category="${esc(slug)}" aria-pressed="false">${esc(name)}</button>`).join("");
 }
 
-// ---- hero carousel --------------------------------------------------------------
+// ---- hero specimen: one real product from the shelf, with its live price and stock ----
 
-let slide = 0;
-let timer = null;
+let specimens = [];
+let shown = 0;
 
-export function renderHero() {
-  const hero = document.getElementById("hero");
-  const banners = state.banners;
-  if (!banners.length) { hero.hidden = true; return; }
-  hero.querySelector(".hero-track").innerHTML = banners.map((b, i) => `
-    <div class="hero-slide${i === 0 ? " is-active" : ""}" role="group" aria-roledescription="slide"
-         aria-label="${i + 1} of ${banners.length}" ${i === 0 ? "" : 'aria-hidden="true"'} style="background:${esc(b.card.bg || "#0f1830")}">
-      <div class="hero-copy">
-        ${b.eyebrow ? `<p class="hero-eyebrow">${esc(b.eyebrow)}</p>` : ""}
-        <h2 class="hero-title">${esc(b.title)}</h2>
-        ${b.subtitle ? `<p class="hero-sub">${esc(b.subtitle)}</p>` : ""}
-        ${b.ctaLabel ? `<a class="btn btn-gold" href="${esc(b.ctaLink && !b.ctaLink.startsWith("#") ? b.ctaLink : "#catalog")}"
-            data-link="${esc(b.ctaLink || "")}" ${i === 0 ? "" : 'tabindex="-1"'}>${esc(b.ctaLabel)}</a>` : ""}
-      </div>
-      <div class="hero-art" aria-hidden="true">${b.imageUrl ? `<img src="${esc(b.imageUrl)}" alt="" />` : art(b.card.art, esc(b.card.color))}</div>
-    </div>`).join("");
-  hero.querySelector(".hero-dots").innerHTML = banners.map((_, i) =>
-    `<button type="button" class="dot${i === 0 ? " is-active" : ""}" data-slide="${i}" aria-label="Show slide ${i + 1}"
-       aria-current="${i === 0}"></button>`).join("");
-  hero.querySelector(".hero-controls").hidden = banners.length < 2;
+const photoOf = (p) => (p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="${esc(p.images[0]?.alt || p.name)}" />` : "");
 
-  hero.addEventListener("click", (e) => {
-    const d = e.target.closest("[data-slide]");
-    if (d) { go(Number(d.dataset.slide)); restart(); }
-    if (e.target.closest("[data-hero='prev']")) { go(slide - 1); restart(); }
-    if (e.target.closest("[data-hero='next']")) { go(slide + 1); restart(); }
-  });
-  restart();
+function stockLine(p) {
+  if (p.isPreorder) return "Pre-order, ships on release";
+  if (!p.inStock) return "Sold out for now";
+  if (p.stock <= 3) return `Only ${p.stock} left in stock`;
+  return `${p.stock} in stock, ships in 1 to 3 days in Metro Manila`;
 }
 
-function go(i) {
-  const slides = document.querySelectorAll(".hero-slide");
-  const dots = document.querySelectorAll(".hero-dots .dot");
-  slide = (i + slides.length) % slides.length;
-  slides.forEach((s, n) => {
-    const on = n === slide;
-    s.classList.toggle("is-active", on);
-    if (on) s.removeAttribute("aria-hidden"); else s.setAttribute("aria-hidden", "true");
-    s.querySelectorAll("a, button").forEach((x) => (on ? x.removeAttribute("tabindex") : x.setAttribute("tabindex", "-1")));
-  });
-  dots.forEach((d, n) => { d.classList.toggle("is-active", n === slide); d.setAttribute("aria-current", String(n === slide)); });
+// dir: -1 or 1 when the shopper steps through, so the next product is dealt in from that side.
+function drawSpecimen(dir = 0) {
+  const el = document.getElementById("specimen");
+  const p = specimens[shown];
+  if (!p) return;
+  el.className = `specimen ${fieldClass(p)}`;
+  if (dir) {
+    el.style.setProperty("--from", `${dir * 48}px`);
+    void el.offsetWidth; // restart the animation on every step
+    el.classList.add("is-dealt");
+  }
+  el.innerHTML = `
+    <button class="specimen-photo" type="button" data-link="#product=${esc(p.slug)}" aria-label="View ${esc(p.name)}">${photoOf(p)}</button>
+    <div class="specimen-caption">
+      <p class="specimen-count">${shown + 1} of ${specimens.length} on the shelf today</p>
+      <p class="specimen-name"><button type="button" data-link="#product=${esc(p.slug)}">${esc(p.name)}</button></p>
+      <p class="specimen-price">${money(p.priceCents)}${p.compareAtCents ? ` <s>${money(p.compareAtCents)}</s>` : ""}</p>
+      <p class="specimen-stock">${esc(stockLine(p))}</p>
+    </div>`;
 }
 
-function restart() {
-  clearInterval(timer);
-  if (reducedMotion() || state.banners.length < 2) return;
-  const hero = document.getElementById("hero");
-  timer = setInterval(() => {
-    // Wait while the shopper is looking at or using it.
-    if (!document.hidden && !hero.matches(":hover, :has(:focus-visible)")) go(slide + 1);
-  }, 6500);
+// Called on load and again after every order (stock changes), keeping the shown product.
+export function renderSpecimen() {
+  const current = specimens[shown]?.slug;
+  specimens = state.products.filter((p) => p.imageUrl && p.inStock && !p.isPreorder)
+    .sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 8);
+  shown = Math.max(0, specimens.findIndex((p) => p.slug === current));
+  document.querySelector(".specimen-controls").hidden = specimens.length < 2;
+  drawSpecimen();
 }
 
-// ---- category tiles & brands -------------------------------------------------
+document.querySelector(".specimen-controls").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-specimen]");
+  if (!b || !specimens.length) return;
+  const dir = Number(b.dataset.specimen);
+  shown = (shown + dir + specimens.length) % specimens.length;
+  drawSpecimen(dir);
+});
+
+// ---- category list: one real product as each bullet ------------------------------
 
 export function renderCategoryTiles() {
   const leaves = state.categories.flatMap((c) => (c.children.length ? c.children : [c])).filter((c) => c.productCount);
-  document.getElementById("cat-tiles").innerHTML = leaves.map((c) =>
-    `<a class="cat-tile" href="#catalog" data-link="#category=${esc(c.slug)}">
-      <span class="cat-art">${categoryArt(c.slug)}</span>
-      <span class="cat-name">${esc(c.name)}</span><span class="cat-count">${c.productCount} item${c.productCount === 1 ? "" : "s"}</span></a>`).join("");
+  document.getElementById("cat-tiles").innerHTML = leaves.map((c) => {
+    const p = state.products.find((x) => x.category === c.slug && x.imageUrl);
+    return `<a class="cat-row" href="#catalog" data-link="#category=${esc(c.slug)}">
+      <span class="cat-photo ${p ? fieldClass(p) : "field-navy"}">${p ? `<img src="${esc(p.imageUrl)}" alt="" loading="lazy" />` : ""}</span>
+      <span class="cat-name">${esc(c.name)}</span>
+      <span class="cat-count">${c.productCount} item${c.productCount === 1 ? "" : "s"}</span></a>`;
+  }).join("");
 }
+
+// ---- why buy from us --------------------------------------------------------------
+
+// Banner links come from the database: a "#..." link is handled in-page, and only site paths
+// and http(s) URLs are followed, so a stored "javascript:" link can never run.
+const safeHref = (link) => (/^(https?:\/\/|\/(?!\/))/i.test(link || "") ? link : "#catalog");
+
+export function renderWhy() {
+  const rates = state.rates.filter((r) => r.freeOverCents);
+  const first = rates[0];
+  document.getElementById("why-figure").innerHTML = first ? `
+    <p class="figure">${money(first.freeOverCents)}</p>
+    <p>Spend this and shipping in ${esc(first.region)} is free.
+      ${rates.slice(1).map((r) => `${esc(r.region)} over ${money(r.freeOverCents)}`).join(", ")}.</p>` : "";
+
+  document.getElementById("why-banners").innerHTML = state.banners.length ? `<ul class="banner-list">${state.banners.map((b) => `
+    <li><a href="${esc(safeHref(b.ctaLink))}" data-link="${esc(b.ctaLink || "")}">${esc(b.title)}</a>
+      ${b.subtitle ? `<p>${esc(b.subtitle)}</p>` : ""}</li>`).join("")}</ul>` : "";
+
+  // One photograph from the shelf: the best-reviewed one not already opening the hero.
+  const p = [...state.products].filter((x) => x.imageUrl && !x.images[0]?.dark && x !== specimens[0])
+    .sort((a, b) => b.reviewCount - a.reviewCount)[0];
+  document.getElementById("why-photo").innerHTML = p ? `
+    <img src="${esc(p.imageUrl)}" alt="${esc(p.images[0]?.alt || p.name)}" loading="lazy" />
+    <figcaption>${esc(p.name)}, ${money(p.priceCents)}</figcaption>` : "";
+
+  // The newsletter and footer stamp carry two more pictures from the shelf: cut-out shots, which print cleanly.
+  const pics = state.products.filter((x) => x.imageUrl && !x.images[0]?.dark && x !== p);
+  const nl = pics.find((x) => x.category === "controllers") || pics[0];
+  const stamp = pics.find((x) => x.category === "headsets") || pics[1];
+  document.getElementById("signup-photo").innerHTML = nl ? `<img src="${esc(nl.imageUrl)}" alt="" loading="lazy" />` : "";
+  document.getElementById("stamp").innerHTML = stamp ? `<img src="${esc(stamp.imageUrl)}" alt="" loading="lazy" />` : "";
+}
+
+// ---- brands --------------------------------------------------------------------
 
 export function renderBrands() {
   document.getElementById("brand-strip").innerHTML = state.brands.map((b) =>
-    `<li><button type="button" class="brand-chip" data-brand="${esc(b.name)}">${esc(b.name)}</button></li>`).join("");
-}
-
-// ---- announcement bar ----------------------------------------------------------
-
-export function startAnnouncements() {
-  const msgs = [...document.querySelectorAll(".announce-msg")];
-  if (msgs.length < 2 || reducedMotion()) return;
-  let i = 0;
-  setInterval(() => {
-    if (document.hidden) return;
-    msgs[i].classList.remove("is-active");
-    i = (i + 1) % msgs.length;
-    msgs[i].classList.add("is-active");
-  }, 4500);
+    `<button type="button" data-brand="${esc(b.name)}">${esc(b.name)}</button>`).join(" ");
 }
 
 // ---- newsletter ----------------------------------------------------------------
 
 export function setupNewsletter() {
   const form = document.getElementById("newsletter-form");
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    // No newsletter service yet, so the address stays on this device.
-    const emails = new Set(readStored("blitzcrank-newsletter", []));
-    writeStored("blitzcrank-newsletter", [...emails.add(form.elements.email.value)]);
-    form.innerHTML = '<p class="newsletter-done"><span class="gold">✓</span> You\'re in! Watch your inbox for drops and deals.</p>';
+    const button = form.querySelector("button");
+    const error = form.querySelector(".form-error");
+    button.disabled = true;
+    try {
+      await api("newsletter", { method: "POST", body: { email: form.elements.email.value } });
+      form.innerHTML = '<p class="newsletter-done" role="status">You\'re on the list. Watch your inbox for drops and deals.</p>';
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      button.disabled = false;
+    }
   });
 }

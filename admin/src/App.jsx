@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { request } from "./api.js";
+import { request, SIGNED_OUT } from "./api.js";
+import { Mark, Icon } from "./ui.jsx";
 import Login from "./Login.jsx";
 import Products from "./Products.jsx";
 import Orders from "./Orders.jsx";
@@ -8,62 +9,77 @@ import Users from "./Users.jsx";
 const flatten = (list, prefix = "") =>
   list.flatMap((c) => [{ slug: c.slug, label: prefix + c.name }, ...flatten(c.children, `${prefix}${c.name} / `)]);
 
-const TABS = [["products", "Products"], ["orders", "Orders"], ["users", "Users"]];
+// Orders first: fulfilling them is the job that comes up most.
+const SCREENS = [["orders", "Orders", "box"], ["products", "Products", "tag"], ["users", "Customers and staff", "people"]];
 
 export default function App() {
   const [me, setMe] = useState(undefined); // undefined = checking, null = signed out
-  const [tab, setTab] = useState("products");
-  const [catalog, setCatalog] = useState({ brands: [], categories: [] });
+  const [screen, setScreen] = useState(() => (SCREENS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "orders"));
+  const [catalog, setCatalog] = useState({ brands: [], categories: [], photos: {} });
+  const [toFulfil, setToFulfil] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     request("/api/auth/me")
       .then((user) => setMe(user?.role === "admin" ? user : null))
       .catch(() => setMe(null));
+    const signedOut = () => setMe(null);
+    window.addEventListener(SIGNED_OUT, signedOut);
+    return () => window.removeEventListener(SIGNED_OUT, signedOut);
   }, []);
 
   useEffect(() => {
     request("/api/catalog")
-      .then((data) => setCatalog({ brands: data.brands, categories: flatten(data.categories) }))
-      .catch((err) => setError(err.message));
+      .then((data) => setCatalog({
+        brands: data.brands,
+        categories: flatten(data.categories),
+        // Product photos live in the storefront catalogue, keyed by slug.
+        photos: Object.fromEntries(data.products.map((p) => [p.slug, { url: p.imageUrl && `/${p.imageUrl}`, dark: !!p.images[0]?.dark }])),
+      }))
+      .catch((err) => setError(`Couldn't load brands and categories: ${err.message}`));
   }, []);
+
+  useEffect(() => { history.replaceState(null, "", `#${screen}`); }, [screen]);
 
   async function signOut() {
     await request("/api/auth/logout", "POST").catch(() => {});
     setMe(null);
   }
 
-  if (me === undefined) {
-    return <main><p className="muted">Checking your session…</p></main>;
-  }
+  if (me === undefined) return <main className="login"><p className="muted">Checking your session…</p></main>;
   if (!me) return <Login onLogin={setMe} />;
 
   return (
-    <main>
-      <header>
-        <div>
-          <h1>Blitzcrank admin</h1>
-          <p className="muted">Signed in as {me.email}</p>
+    <div className="shell">
+      <aside className="sidebar">
+        <a className="mark" href="/admin/" aria-label="Blitzcrank store admin">
+          <Mark />
+          <span><strong>Blitzcrank</strong><small>Store admin</small></span>
+        </a>
+        <nav className="nav" aria-label="Admin screens">
+          {SCREENS.map(([id, label, icon]) => (
+            <button key={id} type="button" aria-current={screen === id ? "page" : undefined} aria-label={label} onClick={() => setScreen(id)}>
+              <Icon name={icon} /><span className="label">{label}</span>
+              {id === "orders" && toFulfil > 0 && <span className="count" aria-label={`${toFulfil} to fulfil`}>{toFulfil}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="side-foot">
+          <div className="who">
+            <p>{[me.firstName, me.lastName].filter(Boolean).join(" ") || me.email}</p>
+            <p className="faint">{me.email}</p>
+          </div>
+          <a href="/" aria-label="View store"><Icon name="store" /><span className="label">View store</span></a>
+          <button type="button" onClick={signOut} aria-label="Sign out"><Icon name="exit" /><span className="label">Sign out</span></button>
         </div>
-        <div className="header-links">
-          <a href="/">View store</a>
-          <button type="button" onClick={signOut}>Sign out</button>
-        </div>
-      </header>
+      </aside>
 
-      <nav className="tabs" aria-label="Admin sections">
-        {TABS.map(([id, label]) => (
-          <button key={id} type="button" className={tab === id ? "tab is-active" : "tab"} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      <p role="alert" className="bad">{error}</p>
-
-      {tab === "products" && <Products catalog={catalog} />}
-      {tab === "orders" && <Orders />}
-      {tab === "users" && <Users me={me} />}
-    </main>
+      <main className="canvas">
+        <p role="alert" className="notice bad">{error}</p>
+        {screen === "orders" && <Orders onCount={setToFulfil} />}
+        {screen === "products" && <Products catalog={catalog} />}
+        {screen === "users" && <Users me={me} />}
+      </main>
+    </div>
   );
 }

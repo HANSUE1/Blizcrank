@@ -154,7 +154,7 @@ function doneView() {
     : "This is a demo order. No payment was processed.";
   return dialogHead("Order placed") + `
     <div class="done">
-      <div class="done-check" aria-hidden="true">✓</div>
+      <div class="done-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
       <p class="done-title">Thank you for your order!</p>
       <p class="muted">Order number</p>
       <p class="order-no">${esc(o.orderNumber)}</p>
@@ -207,7 +207,7 @@ dlg.addEventListener("change", (e) => {
 
 function buildPayload(f) {
   return {
-    items: state.cart.items.filter((i) => i.available).map(({ variantId, quantity }) => ({ variantId, quantity })),
+    items: state.cart.items.filter((i) => i.available).map(({ oid, quantity }) => ({ variantId: oid, quantity })),
     email: f.email.trim(),
     region: f.region,
     paymentProvider: f.paymentProvider,
