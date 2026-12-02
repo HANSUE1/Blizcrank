@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { request, dateOf } from "./api.js";
+import { Icon } from "./ui.jsx";
 
 const ROLES = [["customer", "Customer"], ["student", "Student"], ["admin", "Admin"]];
+const LABEL = Object.fromEntries(ROLES);
 
 export default function Users({ me }) {
   const [users, setUsers] = useState(null);
@@ -89,10 +91,16 @@ export default function Users({ me }) {
                     <span className="sub">{u.email}</span>
                   </td>
                   <td data-label="Access">
-                    <select value={u.role} disabled={isMe || Boolean(busy)} title={isMe ? "You cannot change your own access." : undefined}
-                      onChange={(e) => setRole(u, e.target.value)} aria-label={`Access for ${u.email}`}>
-                      {ROLES.map(([r, label]) => <option key={r} value={r}>{label}</option>)}
-                    </select>
+                    {isMe ? (
+                      <span className="locked" title="You cannot change your own access.">
+                        <Icon name="lock" />{LABEL[u.role]}<span className="sr-only"> (locked: you cannot change your own access)</span>
+                      </span>
+                    ) : (
+                      <select value={u.role} disabled={Boolean(busy)} onChange={(e) => setRole(u, e.target.value)} aria-label={`Access for ${u.email}`}>
+                        {/* Student is not picked here; it only shows for accounts that already have it. */}
+                        {ROLES.filter(([r]) => r !== "student" || u.role === "student").map(([r, label]) => <option key={r} value={r}>{label}</option>)}
+                      </select>
+                    )}
                   </td>
                   <td data-label="Joined" className="muted">{dateOf(u.createdAt)}</td>
                   <td className="actions">

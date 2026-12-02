@@ -165,6 +165,8 @@ td.actions .btn + .btn { margin-left: 8px; }
 .pill.info { background: var(--pill-info-bg); color: var(--info); }
 .pill.gold { background: #2e2310; color: var(--gold-bright); }
 td select { width: auto; height: 32px; }
+.locked { display: inline-flex; align-items: center; gap: 6px; height: 32px; color: var(--muted); }
+.locked svg { width: 14px; height: 14px; }
 
 /* ---- dialogs ---- */
 
