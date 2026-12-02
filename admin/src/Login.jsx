@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { request } from "./api.js";
+import { Mark } from "./ui.jsx";
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState("");
@@ -25,17 +26,18 @@ export default function Login({ onLogin }) {
   return (
     <main className="login">
       <form onSubmit={submit}>
-        <h1>Blitzcrank admin</h1>
-        <p className="muted">Sign in with an admin account to manage the store.</p>
+        <span className="mark"><Mark /><span><strong>Blitzcrank</strong><small>Store admin</small></span></span>
+        <h1>Sign in</h1>
+        <p className="muted">Use an admin account to manage orders, products and access.</p>
         <label><span>Email</span>
-          <input type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          <input type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="username" />
         </label>
         <label><span>Password</span>
-          <input type="password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input type="password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
-        <p role="alert" className="bad">{error}</p>
-        <button type="submit" className="primary" disabled={busy}>Sign in</button>
-        <p className="muted"><a href="/">← Back to the store</a></p>
+        <p role="alert" className="notice bad">{error}</p>
+        <button type="submit" className="btn primary" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
+        <p className="muted"><a href="/">Back to the store</a></p>
       </form>
     </main>
   );

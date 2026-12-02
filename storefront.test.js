@@ -15,7 +15,7 @@ beforeEach(() => {
   full = false;
   const product = {
     slug: "pad", name: "Pad", images: [], card: {},
-    variants: [{ id: 1, name: "Standard", priceCents: 1000, stock: 4, inStock: true }, { id: 2, name: "Gold", priceCents: 2000, stock: 0, inStock: false }],
+    variants: [{ id: 1, oid: "a".repeat(24), name: "Standard", priceCents: 1000, stock: 4, inStock: true }, { id: 2, oid: "b".repeat(24), name: "Gold", priceCents: 2000, stock: 0, inStock: false }],
   };
   Object.assign(state, {
     products: [product], bySlug: { pad: product }, region: null,
@@ -37,6 +37,11 @@ test("the cart never holds more than the stock", () => {
   assert.equal(state.cart.itemCount, 3);
   setQty(1, 0);
   assert.equal(state.cart.items.length, 0);
+});
+
+test("cart lines carry the database id that checkout sends", () => {
+  addToCart(1, 2);
+  assert.deepEqual(state.cart.items.map((i) => [i.variantId, i.oid, i.quantity]), [[1, "a".repeat(24), 2]]);
 });
 
 test("a variant removed from the store is flagged, not replaced by another one", () => {

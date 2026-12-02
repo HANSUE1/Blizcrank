@@ -38,7 +38,7 @@ export function attachUser(models) {
       const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
       if (!token) return next();
       const session = await models.Session.findOne({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() } })
-        .populate("userId")
+        .populate({ path: "userId", select: "-passwordHash" })
         .lean();
       const user = session?.userId;
       if (user) req.user = user;

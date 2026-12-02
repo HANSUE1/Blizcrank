@@ -33,6 +33,8 @@ function ordersHTML(orders) {
 // ---- signed-out view ------------------------------------------------------------
 
 let mode = "login"; // login | register
+let editingAddress = null;
+let myOrders = [];
 
 function guestView() {
   const form = mode === "login" ? `
@@ -139,8 +141,6 @@ function userView(user) {
 
 // ---- rendering ---------------------------------------------------------------
 
-let editingAddress = null;
-
 function renderAccount() {
   dlg.innerHTML = state.user ? userView(state.user) : guestView();
   if (state.user) loadMyOrders();
@@ -158,13 +158,12 @@ async function loadMyOrders() {
     const orders = await api("orders/mine");
     const box = dlg.querySelector("[data-orders]");
     if (box && state.user) box.innerHTML = ordersHTML(orders);
-    dlgOrders = orders;
+    myOrders = orders;
   } catch {
     const box = dlg.querySelector("[data-orders]");
     if (box) box.innerHTML = '<p class="muted small">Could not load your orders.</p>';
   }
 }
-let dlgOrders = [];
 
 // ---- order detail / tracking ----------------------------------------------------
 
@@ -203,20 +202,21 @@ export function showOrder(o) {
 
 // ---- events ---------------------------------------------------------------------
 
-function formError(form, message) {
-  const el = form.querySelector(".form-error, [role=alert]");
-  if (el) { el.textContent = message; el.hidden = false; }
-}
-function formOk(form, message) {
-  const el = form.querySelector("[role=status].form-ok, .form-ok");
-  if (el) { el.textContent = message; el.hidden = false; }
+// Shows one message for a form and hides the other kind. The messages sit in the form's section.
+function formMessage(form, text, ok = false) {
+  const box = form.closest(".acct-section") ?? form;
+  for (const el of box.querySelectorAll(".form-ok, .form-error")) {
+    const mine = el.classList.contains(ok ? "form-ok" : "form-error");
+    el.textContent = mine ? text : "";
+    el.hidden = !mine;
+  }
 }
 
 dlg.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-act], [data-order], [data-addr-edit], [data-addr-del], [data-addr-default]");
   if (!btn) return;
   if (btn.dataset.order) {
-    const order = dlgOrders.find((o) => o.orderNumber === btn.dataset.order);
+    const order = myOrders.find((o) => o.orderNumber === btn.dataset.order);
     if (order) showOrder(order);
     return;
   }
@@ -226,18 +226,18 @@ dlg.addEventListener("click", (e) => {
     return;
   }
   if (btn.dataset.addrDel) {
-    api(`auth/me/addresses/${btn.dataset.addrDel}`, { method: "DELETE" }).then(setUser).then(renderAccount).catch((err) => showToastOrder(err));
+    api(`auth/me/addresses/${btn.dataset.addrDel}`, { method: "DELETE" }).then(setUser).then(renderAccount).catch(addressError);
     return;
   }
   if (btn.dataset.addrDefault) {
     api(`auth/me/addresses/${btn.dataset.addrDefault}`, { method: "PATCH", body: { ...currentAddress(btn.dataset.addrDefault), isDefault: true } })
-      .then(setUser).then(renderAccount).catch((err) => showToastOrder(err));
+      .then(setUser).then(renderAccount).catch(addressError);
     return;
   }
   const act = btn.dataset.act;
   if (act === "mode") { mode = mode === "login" ? "register" : "login"; renderAccount(); }
   if (act === "lookup") openOrderLookup();
-  if (act === "signout") { logout().then(renderAccount); dlgOrders = []; }
+  if (act === "signout") { logout().then(renderAccount); myOrders = []; }
   if (act === "addr-cancel") { editingAddress = null; renderAccount(); }
 });
 
@@ -253,13 +253,13 @@ function prefillAddressForm() {
   const form = dlg.querySelector("#address-form");
   if (!form) return;
   for (const key of ["label", "recipientName", "phone", "line1", "barangay", "city", "province", "postalCode", "region"]) {
-    if (form.elements[key]) form.elements[key].value = editingAddress[key] || (key === "region" ? "" : "");
+    if (form.elements[key]) form.elements[key].value = editingAddress[key] || "";
   }
 }
 
-function showToastOrder(err) {
-  const el = dlg.querySelector("#address-form .form-error");
-  if (el) { el.textContent = err.message; el.hidden = false; }
+function addressError(err) {
+  const form = dlg.querySelector("#address-form");
+  if (form) formMessage(form, err.message);
 }
 
 dlg.addEventListener("submit", async (e) => {
@@ -278,11 +278,11 @@ dlg.addEventListener("submit", async (e) => {
     } else if (id === "profile-form") {
       const user = await api("auth/me", { method: "PATCH", body: fields });
       setUser(user);
-      formOk(form, "Profile saved.");
+      formMessage(form, "Profile saved.", true);
     } else if (id === "password-form") {
       await api("auth/me/password", { method: "PUT", body: fields });
       form.reset();
-      formOk(form, "Password changed.");
+      formMessage(form, "Password changed.", true);
     } else if (id === "address-form") {
       const user = editingAddress
         ? await api(`auth/me/addresses/${editingAddress._id}`, { method: "PATCH", body: fields })
@@ -292,7 +292,7 @@ dlg.addEventListener("submit", async (e) => {
       renderAccount();
     }
   } catch (err) {
-    formError(form, err.message);
+    formMessage(form, err.message);
   }
 });
 

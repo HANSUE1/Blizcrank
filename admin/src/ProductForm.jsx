@@ -77,16 +77,16 @@ export default function ProductForm({ product, brands, categories, onSave, onClo
               <label><span>Stock</span><input required type="number" min="0" step="1" value={v.stock} onChange={change(v.key, "stock")} /></label>
             </div>
             {variants.length > 1 && (
-              <button type="button" onClick={() => setVariants((list) => list.filter((x) => x.key !== v.key))}>Remove variant {i + 1}</button>
+              <button type="button" className="btn text" onClick={() => setVariants((list) => list.filter((x) => x.key !== v.key))}>Remove variant {i + 1}</button>
             )}
           </fieldset>
         ))}
-        <button type="button" onClick={() => setVariants((list) => [...list, blankVariant()])}>Add variant</button>
+        <button type="button" className="btn" style={{ justifySelf: "start" }} onClick={() => setVariants((list) => [...list, blankVariant()])}>Add variant</button>
 
-        <p role="alert" className="bad">{error}</p>
-        <div className="actions end">
-          <button type="button" disabled={saving} onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary" disabled={saving}>{saving ? "Saving" : "Save product"}</button>
+        <p role="alert" className="notice bad">{error}</p>
+        <div className="foot">
+          <button type="button" className="btn" disabled={saving} onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={saving}>{saving ? "Saving" : "Save product"}</button>
         </div>
       </form>
     </dialog>

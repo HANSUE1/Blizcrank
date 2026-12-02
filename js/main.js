@@ -3,7 +3,7 @@
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto } from "./util.js";
 import { state, on, loadCatalog, loadSession, loadWishlist, refreshCart, addToCart, toggleWish, wishCount } from "./store.js";
 import { cardHTML, renderRail, railProducts, renderCatalog, syncHearts, catalog } from "./cards.js";
-import { renderNav, renderFilterChips, renderHero, renderCategoryTiles, renderBrands, startAnnouncements, setupNewsletter } from "./home.js";
+import { renderNav, renderFilterChips, renderSpecimen, renderCategoryTiles, renderWhy, renderBrands, setupNewsletter } from "./home.js";
 import { openProduct } from "./product.js";
 import { openCart } from "./cart.js";
 import { openAccount, openOrderLookup, openShippingInfo } from "./account.js";
@@ -64,7 +64,7 @@ document.addEventListener("click", (e) => {
 
   if (action === "wish") {
     const added = toggleWish(p.slug);
-    showToast(added ? `<span class="gold">♥</span> Saved: ${esc(p.name)}` : "Removed from wishlist");
+    showToast(added ? `Saved: ${esc(p.name)}` : "Removed from wishlist");
     return;
   }
 
@@ -79,8 +79,8 @@ document.addEventListener("click", (e) => {
     const before = label.textContent;
     btn.disabled = true;
     btn.classList.add("is-added");
-    label.textContent = "Added ✓";
-    showToast(`<span class="gold">⚡</span> Added to cart · ${money(p.priceCents)} <button class="toast-link" type="button" data-link="#cart">View cart</button>`);
+    label.textContent = "Added";
+    showToast(`Added to cart, ${money(p.priceCents)} <button class="toast-link" type="button" data-link="#cart">View cart</button>`);
     setTimeout(() => { btn.classList.remove("is-added"); label.textContent = before; btn.disabled = false; }, 1400);
   }
 });
@@ -161,14 +161,6 @@ document.getElementById("brand-strip").addEventListener("click", (e) => {
   if (b) browseAndScroll({ query: b.dataset.brand });
 });
 
-// Rail arrows scroll by roughly one viewport of cards.
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-rail-scroll]");
-  if (!b) return;
-  const rail = b.closest("[data-rail]").querySelector(".rail");
-  rail.scrollBy({ left: Number(b.dataset.railScroll) * rail.clientWidth * 0.85, behavior: "smooth" });
-});
-
 // ---- re-render on state changes -------------------------------------------------
 
 on("cart", updateCounters);
@@ -182,7 +174,7 @@ on("wishlist", () => {
 
 function showOffline() {
   document.getElementById("catalog-sub").textContent = "";
-  document.querySelectorAll("[data-rail], #shop-categories, #hero, .brands, .sort, #clear-filters").forEach((el) => (el.hidden = true));
+  document.querySelectorAll("[data-rail], #shop-categories, #hero, .why, .brands, .sort, #clear-filters").forEach((el) => (el.hidden = true));
   const empty = document.getElementById("empty-state");
   empty.querySelector(".empty-title").textContent = "Store is offline";
   empty.querySelector(".empty-sub").textContent = "Please refresh the page.";
@@ -190,7 +182,6 @@ function showOffline() {
 }
 
 async function init() {
-  startAnnouncements();
   setupNewsletter();
   document.getElementById("year").textContent = new Date().getFullYear();
 
@@ -205,16 +196,41 @@ async function init() {
   }
   renderNav();
   renderFilterChips();
-  renderHero();
   renderCategoryTiles();
   renderBrands();
   loadWishlist();
-  refreshCart();
-  const rails = railProducts();
-  for (const id of Object.keys(rails)) renderRail(id, rails[id]);
-  renderCatalog();
+  renderProducts();
+  renderWhy(); // after the hero specimen, so it picks a different photo
+  on("catalog", renderProducts); // stock and prices change after an order
+  revealOnScroll();
   // Deep links like /#product=sony-ps5-pro or /#category=gpus
   if (location.hash) followLink(location.hash);
+}
+
+// Parts of each homepage section rise in as they scroll into view. Only elements present now are marked,
+// so products drawn later by a filter or search show at once. The CSS animates only when motion is allowed.
+function revealOnScroll() {
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+  }, { rootMargin: "0px 0px -8% 0px" });
+  const groups = [".hero-copy > *", ".hero-stage", ".showcase-head", ".showcase .card", ".categories h2", ".cat-row",
+    ".catalog-head", ".preorders-copy", ".preorders .card", ".tile", ".brand-card", ".signup-row > *", ".postcard"];
+  for (const sel of groups) {
+    document.querySelectorAll(sel).forEach((el, i) => {
+      el.classList.add("reveal");
+      el.style.setProperty("--delay", `${(i % 4) * 80}ms`);
+      io.observe(el);
+    });
+  }
+}
+
+function renderProducts() {
+  refreshCart();
+  renderSpecimen();
+  const rails = railProducts();
+  for (const id of Object.keys(rails)) renderRail(id, rails[id]);
+  renderCatalog(true);
 }
 
 init();

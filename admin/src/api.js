@@ -1,4 +1,5 @@
-export class AuthError extends Error {}
+// Fired when the session ends mid-use (expired, signed out elsewhere, or demoted); App shows the login screen.
+export const SIGNED_OUT = "admin:signed-out";
 
 export async function request(url, method = "GET", body) {
   const res = await fetch(url, {
@@ -9,7 +10,7 @@ export async function request(url, method = "GET", body) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401) throw new AuthError(data.error ?? "Please sign in.");
+    if (res.status === 401 && !url.endsWith("/auth/login")) window.dispatchEvent(new Event(SIGNED_OUT));
     throw new Error(data.error ?? `Request failed (${res.status}).`);
   }
   return data;
