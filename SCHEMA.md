@@ -21,6 +21,7 @@ The implementation lives under `db/` and uses **Mongoose** (Node.js ODM for Mong
 | `carts` | Shopping carts (user-linked or guest session) |
 | `orders` | Placed orders (immutable snapshot) |
 | `newsletterSubscribers` | Newsletter email signups |
+| `media` | Uploaded product images, stored as raw bytes |
 
 ---
 
@@ -101,7 +102,7 @@ Core catalog entity. **Variants, specs and images are embedded** because they ar
 | `card` | Embedded | | | `{ art, color, bg }` |
 | `variants[]` | Embedded | | | see Variant sub-schema |
 | `specs[]` | Embedded | | | `{ key, label, value, unit }` |
-| `images[]` | Embedded | | | `{ url, alt, isPrimary, sortOrder }` |
+| `images[]` | Embedded | | | `{ url, thumb, full, alt, isPrimary, dark, sortOrder }`; `url` is `/media/<id>` for uploads |
 | `isActive` | Boolean | ✅ | yes | soft-delete flag |
 | `createdAt`, `updatedAt` | Date | ✅ | | timestamps |
 
@@ -374,6 +375,26 @@ Email newsletter signups. Replaces localStorage persistence.
 
 ---
 
+## 11. media
+
+Product photos uploaded from the admin product form, stored as raw image bytes so uploads survive without a filesystem. Products reference a media document only through its URL (`/media/<id>` in `products.images[].url`); nothing joins them, and a media document whose URL no product references is deleted when the product is saved.
+
+Served publicly at `GET /media/<id>`; created via admin-only upload (max 5 MB; JPEG, PNG, WebP, GIF or AVIF — SVG is excluded because served inline it can run scripts).
+
+**Fields**
+
+| Field | Type | Required | Index | Notes |
+|-------|------|----------|-------|-------|
+| `_id` | ObjectId | ✅ | PK | used in the public URL |
+| `filename` | String | | | original upload name, max 255 |
+| `mimeType` | String | ✅ | | enum: `image/jpeg` \| `image/png` \| `image/webp` \| `image/gif` \| `image/avif` |
+| `size` | Number | ✅ | | 1–5,242,880 bytes |
+| `data` | Buffer | ✅ | | the image bytes (16 MB doc limit far exceeds the 5 MB cap) |
+| `uploadedBy` | ObjectId | | | ref `users`, the admin who uploaded |
+| `createdAt`, `updatedAt` | Date | ✅ | | timestamps |
+
+---
+
 ## Relationships (summary)
 
 ```
@@ -389,7 +410,7 @@ orders 1:N payments       (embedded in orders)
 orders 1:N shipments      (embedded in orders)
 products 1:N variants     (embedded in products)
 products 1:N specs        (embedded in products)
-products 1:N images       (embedded in products)
+products 1:N images       (embedded in products; uploaded files in media, referenced by URL)
 carts 1:N cartItems       (embedded in carts)
 ```
 

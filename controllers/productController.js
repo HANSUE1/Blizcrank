@@ -1,6 +1,11 @@
 import { models } from "../db/index.js";
+<<<<<<< HEAD
 import { fail } from "./input.js";
+=======
+import { fail, str } from "./input.js";
+>>>>>>> b73acc90fad9e07a125af019d35de64e950b7238
 import { CATEGORY_ART } from "../js/art.js";
+import { deleteUnreferenced } from "./mediaController.js";
 
 const { Product, Category, Brand } = models;
 
@@ -8,6 +13,29 @@ const isAmount = (n) => Number.isSafeInteger(n) && n >= 0;
 
 export const slugify = (name) =>
   name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 150).replace(/^-+|-+$/g, "");
+
+// The photos the admin attached: either uploaded to /media or an existing image
+// path. Exactly one ends up primary (the card photo); the rest are the gallery.
+function imageFields(body, name) {
+  const images = (Array.isArray(body?.images) ? body.images : []).map((img, i) => {
+    const url = str(img?.url, 2048);
+    if (!url) throw fail(400, "Every image needs a photo. Remove the empty ones.");
+    return {
+      url,
+      alt: str(img?.alt, 300) || name, // never leave the storefront an empty alt
+      isPrimary: Boolean(img?.isPrimary),
+      dark: Boolean(img?.dark),
+      sortOrder: i,
+    };
+  });
+  const primary = images.findIndex((i) => i.isPrimary);
+  if (primary !== -1) images.unshift(...images.splice(primary, 1)); // the primary photo leads
+  images.forEach((i, n) => {
+    i.sortOrder = n;
+    i.isPrimary = n === 0;
+  });
+  return images;
+}
 
 // Checks the form data and derives the product totals from its variants, so prices and stock cannot disagree.
 export function productFields(body, current = []) {
@@ -37,6 +65,7 @@ export function productFields(body, current = []) {
   const main = variants.find((v) => v.isDefault) ?? variants[0];
   main.isDefault = true;
   const stock = variants.reduce((sum, v) => sum + v.stock, 0);
+  const images = imageFields(body, name);
   return {
     name,
     description: typeof body.description === "string" ? body.description : "",
@@ -47,6 +76,8 @@ export function productFields(body, current = []) {
     fromPriceCents: Math.min(...variants.map((v) => v.priceCents)),
     stock,
     inStock: stock > 0,
+    images,
+    imageUrl: images[0]?.url ?? null,
   };
 }
 
@@ -76,6 +107,10 @@ async function findProduct(id) {
   return product;
 }
 
+// Uploads ("/media/<id>") a product no longer shows after this save or delete.
+const goneMediaIds = (images) =>
+  images.map((i) => i.url).filter((u) => u?.startsWith("/media/")).map((u) => u.slice("/media/".length));
+
 // READ all
 export async function listProducts(req, res) {
   res.json(await Product.find().sort({ _id: 1 }).lean());
@@ -101,14 +136,18 @@ export async function createProduct(req, res) {
 // UPDATE
 export async function updateProduct(req, res) {
   const product = await findProduct(req.params.id);
+  const gone = goneMediaIds(product.images);
   await applyForm(product, req.body);
   await product.save();
+  await deleteUnreferenced(gone);
   res.json(product);
 }
 
 // DELETE
 export async function deleteProduct(req, res) {
   const product = await findProduct(req.params.id);
+  const gone = goneMediaIds(product.images);
   await product.deleteOne();
+  await deleteUnreferenced(gone);
   res.status(204).end();
 }
