@@ -8,6 +8,7 @@ export default function Users({ me }) {
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(null); // id of the account being changed
 
   async function load(q = search.trim()) {
     setUsers(await request(`/api/users${q ? `?q=${encodeURIComponent(q)}` : ""}`));
@@ -18,21 +19,23 @@ export default function Users({ me }) {
   }, []);
 
   async function setRole(user, role) {
-    if (role === user.role) return;
+    if (role === user.role || busy) return;
+    setBusy(user._id);
     setMessage("");
     setError("");
     try {
       await request(`/api/users/${user._id}`, "PATCH", { role });
       setMessage(`${user.email} is now ${role === "admin" ? "an" : "a"} ${role}. They sign in again to get the new access.`);
-      await load();
     } catch (err) {
       setError(err.message);
-      await load();
     }
+    await load().catch((err) => setError(`Couldn't reload accounts: ${err.message}`)); // shows the role as saved
+    setBusy(null);
   }
 
   async function remove(user) {
-    if (!window.confirm(`Delete the account ${user.email}? Their orders stay in the records.`)) return;
+    if (busy || !window.confirm(`Delete the account ${user.email}? Their orders stay in the records.`)) return;
+    setBusy(user._id);
     setMessage("");
     setError("");
     try {
@@ -41,6 +44,8 @@ export default function Users({ me }) {
       await load();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -84,14 +89,14 @@ export default function Users({ me }) {
                     <span className="sub">{u.email}</span>
                   </td>
                   <td data-label="Access">
-                    <select value={u.role} disabled={isMe} title={isMe ? "You cannot change your own access." : undefined}
+                    <select value={u.role} disabled={isMe || Boolean(busy)} title={isMe ? "You cannot change your own access." : undefined}
                       onChange={(e) => setRole(u, e.target.value)} aria-label={`Access for ${u.email}`}>
                       {ROLES.map(([r, label]) => <option key={r} value={r}>{label}</option>)}
                     </select>
                   </td>
                   <td data-label="Joined" className="muted">{dateOf(u.createdAt)}</td>
                   <td className="actions">
-                    {!isMe && <button type="button" className="btn text" aria-label={`Delete ${u.email}`} onClick={() => remove(u)}>Delete</button>}
+                    {!isMe && <button type="button" className="btn text" aria-label={`Delete ${u.email}`} disabled={Boolean(busy)} onClick={() => remove(u)}>Delete</button>}
                   </td>
                 </tr>
               );

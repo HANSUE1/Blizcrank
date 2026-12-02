@@ -1,12 +1,14 @@
 // Fired when the session ends mid-use (expired, signed out elsewhere, or demoted); App shows the login screen.
 export const SIGNED_OUT = "admin:signed-out";
 
+const OFFLINE = "Can't reach the server. Check your connection and try again.";
+
 export async function request(url, method = "GET", body) {
   const res = await fetch(url, {
     method,
     headers: body && { "Content-Type": "application/json" },
     body: body && JSON.stringify(body),
-  });
+  }).catch(() => { throw new Error(OFFLINE); });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -25,7 +27,7 @@ export async function uploadImage(file) {
     method: "POST",
     headers: { "Content-Type": file.type || "application/octet-stream" },
     body: file,
-  });
+  }).catch(() => { throw new Error(OFFLINE); });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));

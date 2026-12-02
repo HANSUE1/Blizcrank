@@ -1,5 +1,6 @@
-// App state + actions. Components subscribe with on("cart" | "wishlist" | "user", fn).
-// Catalog, orders and accounts come from the server (MongoDB); cart and wishlist in localStorage.
+// App state + actions. Components subscribe with on("cart" | "wishlist" | "user" | "sync-error", fn).
+// Catalog, orders and accounts come from the server (MongoDB). The cart and wishlist belong to the
+// signed-in account (saved on the server); a guest's stay in this browser until they sign in.
 
 export const state = {
   products: [],        // product cards from api/catalog
@@ -13,6 +14,7 @@ export const state = {
   region: null,        // chosen shipping region
   wished: {},          // slug -> true
   user: null,          // signed-in account from api/auth/me, or null
+  syncError: "",       // why the last save to the account failed
 };
 
 const listeners = {};
@@ -22,11 +24,16 @@ const emit = (evt) => (listeners[evt] || []).forEach((fn) => fn());
 // ---- server API ---------------------------------------------------------------
 
 export async function api(path, { method = "GET", body } = {}) {
-  const res = await fetch(`api/${path}`, {
-    method,
-    headers: body && { "Content-Type": "application/json" },
-    body: body && JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch(`api/${path}`, {
+      method,
+      headers: body && { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Can't reach the store. Check your connection and try again.");
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -37,6 +44,8 @@ export async function api(path, { method = "GET", body } = {}) {
 
 const PREFS_KEY = "blitzcrank-state";
 const CART_KEY = "blitzcrank-cart";
+// A guest's last checkout details. Cleared on sign-in, so the next person on this browser never sees them.
+export const LAST_DETAILS_KEY = "blitzcrank-last-details";
 
 export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -64,6 +73,7 @@ export async function loadCatalog() {
   state.banners = data.banners;
   state.brands = data.brands;
   state.rates = data.rates;
+  catalogReady = true;
   const saved = readPrefs().region;
   state.region = state.rates.some((x) => x.region === saved) ? saved : null;
   emit("catalog");
@@ -73,10 +83,18 @@ export async function loadCatalog() {
 
 export const MAX_QTY = 99;
 
-const readCart = () => readStored(CART_KEY, []);
+// Signed in: the account's cart, held here and saved to the server. Guest: read from this browser each time,
+// so a change made in another tab shows up.
+let accountCart = [];
+const readCart = () => (state.user ? accountCart.map((i) => ({ ...i })) : readStored(CART_KEY, []));
 
 function writeCart(items) {
-  if (!writeStored(CART_KEY, items)) throw new Error("Your browser is blocking storage, so the cart cannot be saved.");
+  if (state.user) {
+    accountCart = items;
+    saveToAccount("auth/me/cart", () => ({ items: toServerCart(accountCart) }));
+  } else if (!writeStored(CART_KEY, items)) {
+    throw new Error("Your browser is blocking storage, so the cart cannot be saved.");
+  }
 }
 
 // Stands in for a variant that was removed from the store after it went in the cart.
@@ -168,14 +186,94 @@ export async function loadSession() {
   emit("user");
 }
 
+// Profile and address edits pass the same account back; only a different account swaps the cart and wishlist.
 export function setUser(user) {
+  const switched = (state.user?.id ?? null) !== (user?.id ?? null);
   state.user = user;
   emit("user");
+  if (switched) loadSaved().catch(syncFailed);
 }
 
 export async function logout() {
   await api("auth/logout", { method: "POST" }).catch(() => {});
   setUser(null);
+}
+
+// ---- per-account cart and wishlist -------------------------------------------------
+
+let catalogReady = false; // server carts name variants by database id, which only the catalog maps
+let accountLoaded = false; // never overwrite the server copy with a cart that failed to load
+
+function syncFailed(err) {
+  state.syncError = err.message;
+  emit("sync-error");
+}
+
+const variantOf = (slug, test) => state.bySlug[slug]?.variants.find(test);
+const toServerCart = (items) => items.flatMap((i) => {
+  const v = variantOf(i.productSlug, (x) => x.id === i.variantId);
+  return v?.oid ? [{ variantId: v.oid, quantity: i.quantity }] : [];
+});
+const fromServerCart = (lines) => lines.flatMap((l) => {
+  const v = variantOf(l.productSlug, (x) => x.oid === l.variantId);
+  return v ? [{ variantId: v.id, productSlug: l.productSlug, quantity: l.quantity }] : [];
+});
+
+// Same item in both: quantities add up, capped like the quantity picker.
+function mergeCarts(a, b) {
+  const out = a.map((i) => ({ ...i }));
+  for (const i of b) {
+    const same = out.find((x) => x.variantId === i.variantId);
+    if (same) same.quantity = Math.min(MAX_QTY, same.quantity + i.quantity);
+    else out.push({ ...i });
+  }
+  return out;
+}
+
+// Saves run one at a time in order, so the server ends with the newest copy. A save queued
+// for an account that has since signed out is dropped.
+let saveQueue = Promise.resolve();
+function saveToAccount(path, body) {
+  const userId = state.user?.id;
+  if (!userId) return;
+  if (!accountLoaded) return syncFailed(new Error("Your saved cart and wishlist did not load, so this change was not saved. Refresh the page."));
+  saveQueue = saveQueue
+    .then(() => (state.user?.id === userId ? api(path, { method: "PUT", body: body() }) : null))
+    .catch((err) => syncFailed(new Error(`Not saved to your account: ${err.message}`)));
+}
+
+// Loads the cart and wishlist of whoever is signed in now. On sign-in, what the guest saved in this
+// browser moves into the account and leaves the browser, so the next person here starts empty.
+export async function loadSaved() {
+  if (!catalogReady) return; // init() calls this again once the catalog is in
+  accountLoaded = false;
+  accountCart = [];
+  if (!state.user) {
+    state.wished = { ...readPrefs().wished };
+  } else {
+    state.wished = {};
+    try {
+      const userId = state.user.id;
+      const saved = await api("auth/me/saved");
+      if (state.user?.id !== userId) return; // signed out or switched while loading
+      const guestCart = readStored(CART_KEY, []);
+      const guestWished = Object.keys(readPrefs().wished ?? {});
+      accountCart = mergeCarts(fromServerCart(saved.cart), guestCart);
+      state.wished = Object.fromEntries([...saved.wishlist, ...guestWished].map((s) => [s, true]));
+      accountLoaded = true;
+      const puts = [];
+      if (guestCart.length) puts.push(api("auth/me/cart", { method: "PUT", body: { items: toServerCart(accountCart) } }));
+      if (guestWished.some((s) => !saved.wishlist.includes(s))) puts.push(api("auth/me/wishlist", { method: "PUT", body: { slugs: Object.keys(state.wished) } }));
+      await Promise.all(puts); // the guest copy is removed only once the account holds it
+      writeStored(CART_KEY, []);
+      writePrefs({ wished: {} });
+      localStorage.removeItem(LAST_DETAILS_KEY);
+    } catch (err) {
+      syncFailed(new Error(`Couldn't load your saved cart and wishlist: ${err.message}`));
+    }
+  }
+  refreshCart();
+  emit("wishlist");
 }
 
 // ---- orders ----------------------------------------------------------------------
@@ -190,15 +288,11 @@ export async function placeOrder(payload) {
 
 // ---- wishlist ------------------------------------------------------------------
 
-export function loadWishlist() {
-  state.wished = { ...readPrefs().wished };
-  emit("wishlist");
-}
-
 export function toggleWish(slug) {
   const added = !state.wished[slug];
   if (added) state.wished[slug] = true; else delete state.wished[slug];
-  writePrefs({ wished: state.wished });
+  if (state.user) saveToAccount("auth/me/wishlist", () => ({ slugs: Object.keys(state.wished) }));
+  else writePrefs({ wished: state.wished });
   emit("wishlist");
   return added;
 }

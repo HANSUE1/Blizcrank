@@ -1,5 +1,5 @@
 import { models } from "../db/index.js";
-import { fail, str } from "./input.js";
+import { fail, str, isObjectId } from "./input.js";
 import { CATEGORY_ART } from "../js/art.js";
 import { deleteUnreferenced } from "./mediaController.js";
 
@@ -98,7 +98,7 @@ async function applyForm(product, body) {
 }
 
 async function findProduct(id) {
-  const product = await Product.findById(id);
+  const product = isObjectId(id) ? await Product.findById(id) : null;
   if (!product) throw fail(404, "Product not found.");
   return product;
 }

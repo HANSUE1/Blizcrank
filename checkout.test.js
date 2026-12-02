@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { app } from "./server.js";
 import { mongoose, models } from "./db/index.js";
 
-const { Product, ShippingRate, User, Order, NewsletterSubscriber } = models;
+const { Product, ShippingRate, User, Order, NewsletterSubscriber, Cart } = models;
 const URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/blitzcrank_test_checkout";
 const db = await mongoose.connect(URI, { serverSelectionTimeoutMS: 2000 }).then(() => true, () => false);
 const skip = db ? false : "no local MongoDB";
@@ -177,4 +177,49 @@ test("the storefront catalog gives every variant the id that checkout accepts", 
   const variant = catalog.body.products.find((p) => p.slug === "cat-1").variants[0];
   assert.match(variant.oid, /^[0-9a-f]{24}$/);
   assert.equal((await client()("/orders", { method: "POST", body: orderBody(variant.oid) })).status, 201);
+});
+
+test("each account has its own cart and wishlist; nobody can read another's", { skip }, async () => {
+  const { variantId } = await productWithStock("SAVE-1", 5);
+  const ana = client();
+  const ben = client();
+  await ana("/auth/register", { method: "POST", body: { email: "ana-saved@example.com", password: "ana-pass-1" } });
+  const benUser = (await ben("/auth/register", { method: "POST", body: { email: "ben-saved@example.com", password: "ben-pass-1" } })).body;
+
+  assert.equal((await client()("/auth/me/saved")).status, 401); // guests keep theirs in the browser
+  const put = await ana("/auth/me/cart", { method: "PUT", body: { items: [{ variantId, quantity: 2 }, { variantId: "0".repeat(24), quantity: 1 }] } });
+  assert.deepEqual(put.body.cart, [{ variantId, productSlug: "save-1", quantity: 2 }]); // a variant no longer sold is dropped
+  assert.deepEqual((await ana("/auth/me/wishlist", { method: "PUT", body: { slugs: ["save-1", "save-1", "no-such-product"] } })).body.wishlist, ["save-1"]);
+
+  assert.deepEqual((await ben("/auth/me/saved")).body, { cart: [], wishlist: [] });
+  const again = client(); // a new sign-in, as on another device
+  await again("/auth/login", { method: "POST", body: { email: "ana-saved@example.com", password: "ana-pass-1" } });
+  assert.deepEqual((await again("/auth/me/saved")).body, { cart: [{ variantId, productSlug: "save-1", quantity: 2 }], wishlist: ["save-1"] });
+
+  for (const body of [{}, { items: "x" }, { items: [{ variantId, quantity: 0 }] }, { items: [{ variantId, quantity: 1.5 }] }]) {
+    assert.equal((await ana("/auth/me/cart", { method: "PUT", body })).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await ana("/auth/me/wishlist", { method: "PUT", body: { slugs: "save-1" } })).status, 400);
+
+  // Deleting an account takes its saved cart with it.
+  await ben("/auth/me/cart", { method: "PUT", body: { items: [{ variantId, quantity: 1 }] } });
+  const admin = await adminClient("saved-admin@example.com");
+  assert.equal((await admin(`/users/${benUser.id}`, { method: "DELETE" })).status, 204);
+  assert.equal(await Cart.countDocuments({ userId: benUser.id }), 0);
+});
+
+test("a profile update changes only the fields sent", { skip }, async () => {
+  const api = client();
+  await api("/auth/register", { method: "POST", body: { email: "patch@example.com", password: "patch-pass", firstName: "Pat", lastName: "Cruz" } });
+  const res = await api("/auth/me", { method: "PATCH", body: { phone: "0917 000 0000" } });
+  assert.deepEqual([res.body.firstName, res.body.lastName, res.body.phone], ["Pat", "Cruz", "0917 000 0000"]);
+});
+
+test("malformed ids and cookies get clean errors, not crashes", { skip }, async () => {
+  const admin = await adminClient("ids-admin@example.com");
+  assert.equal((await client()("/products/not-an-id")).status, 404);
+  assert.equal((await admin("/products/not-an-id", { method: "DELETE" })).status, 404);
+  assert.equal((await admin("/auth/me/addresses/not-an-id", { method: "DELETE" })).status, 404);
+  const res = await fetch(`${base}/auth/logout`, { method: "POST", headers: { Cookie: "bz_session=%E0%A4%A" } });
+  assert.equal(res.status, 200);
 });

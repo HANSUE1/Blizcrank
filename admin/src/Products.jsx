@@ -23,6 +23,7 @@ export default function Products({ catalog, onCatalogChange }) {
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(null); // id of the product being deleted
 
   async function load() {
     setProducts(await request("/api/products"));
@@ -42,7 +43,8 @@ export default function Products({ catalog, onCatalogChange }) {
   }
 
   async function remove(product) {
-    if (!window.confirm(`Delete "${product.name}" from the database? This cannot be undone.`)) return;
+    if (deleting || !window.confirm(`Delete "${product.name}" from the database? This cannot be undone.`)) return;
+    setDeleting(product._id);
     setMessage("");
     setError("");
     try {
@@ -51,6 +53,8 @@ export default function Products({ catalog, onCatalogChange }) {
       await Promise.all([load(), onCatalogChange?.()]).catch((err) => setError(err.message));
     } catch (err) {
       setError(err.message);
+    } finally {
+      setDeleting(null);
     }
   }
 
@@ -103,7 +107,7 @@ export default function Products({ catalog, onCatalogChange }) {
                 <td data-label="In stock" className="num"><StockCell stock={stockOf(p)} /></td>
                 <td className="actions">
                   <button type="button" className="btn" aria-label={`Edit ${p.name}`} onClick={() => { setMessage(""); setEditing(p); }}>Edit</button>
-                  <button type="button" className="btn text" aria-label={`Delete ${p.name}`} onClick={() => remove(p)}>Delete</button>
+                  <button type="button" className="btn text" aria-label={`Delete ${p.name}`} disabled={Boolean(deleting)} onClick={() => remove(p)}>{deleting === p._id ? "Deleting" : "Delete"}</button>
                 </td>
               </tr>
             ))}

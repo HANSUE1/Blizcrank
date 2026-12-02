@@ -154,10 +154,12 @@ export function openAccount() {
 
 async function loadMyOrders() {
   if (!state.user) return;
+  const userId = state.user.id;
   try {
     const orders = await api("orders/mine");
+    if (state.user?.id !== userId) return; // another account signed in while this loaded
     const box = dlg.querySelector("[data-orders]");
-    if (box && state.user) box.innerHTML = ordersHTML(orders);
+    if (box) box.innerHTML = ordersHTML(orders);
     myOrders = orders;
   } catch {
     const box = dlg.querySelector("[data-orders]");
@@ -226,20 +228,33 @@ dlg.addEventListener("click", (e) => {
     return;
   }
   if (btn.dataset.addrDel) {
-    api(`auth/me/addresses/${btn.dataset.addrDel}`, { method: "DELETE" }).then(setUser).then(renderAccount).catch(addressError);
+    if (!window.confirm("Remove this address?")) return;
+    busy(btn, () => api(`auth/me/addresses/${btn.dataset.addrDel}`, { method: "DELETE" }).then(setUser).then(renderAccount).catch(addressError));
     return;
   }
   if (btn.dataset.addrDefault) {
-    api(`auth/me/addresses/${btn.dataset.addrDefault}`, { method: "PATCH", body: { ...currentAddress(btn.dataset.addrDefault), isDefault: true } })
-      .then(setUser).then(renderAccount).catch(addressError);
+    busy(btn, async () => {
+      try {
+        const body = { ...currentAddress(btn.dataset.addrDefault), isDefault: true };
+        setUser(await api(`auth/me/addresses/${btn.dataset.addrDefault}`, { method: "PATCH", body }));
+        renderAccount();
+      } catch (err) { addressError(err); }
+    });
     return;
   }
   const act = btn.dataset.act;
   if (act === "mode") { mode = mode === "login" ? "register" : "login"; renderAccount(); }
   if (act === "lookup") openOrderLookup();
-  if (act === "signout") { logout().then(renderAccount); myOrders = []; }
+  if (act === "signout") busy(btn, () => { myOrders = []; editingAddress = null; return logout().then(renderAccount); });
   if (act === "addr-cancel") { editingAddress = null; renderAccount(); }
 });
+
+// Runs one request per control: further clicks are ignored until it settles.
+async function busy(control, run) {
+  if (!control || control.disabled) return;
+  control.disabled = true;
+  try { await run(); } finally { control.disabled = false; }
+}
 
 function currentAddress(id) {
   const a = state.user.addresses.find((x) => x._id === id);
@@ -268,6 +283,9 @@ dlg.addEventListener("submit", async (e) => {
   if (!["login-form", "register-form", "profile-form", "password-form", "address-form"].includes(id)) return;
   e.preventDefault();
   const fields = Object.fromEntries(new FormData(form));
+  const submit = form.querySelector('[type="submit"]');
+  if (submit?.disabled) return; // a second click or Enter while the first request runs
+  if (submit) submit.disabled = true;
 
   try {
     if (id === "login-form" || id === "register-form") {
@@ -293,6 +311,8 @@ dlg.addEventListener("submit", async (e) => {
     }
   } catch (err) {
     formMessage(form, err.message);
+  } finally {
+    if (submit) submit.disabled = false;
   }
 });
 
@@ -314,6 +334,9 @@ info.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   const error = e.target.querySelector(".form-error");
+  const submit = e.target.querySelector('[type="submit"]');
+  if (submit.disabled) return;
+  submit.disabled = true;
   try {
     const order = await api(`orders/lookup?orderNumber=${encodeURIComponent(f.orderNumber.trim())}&email=${encodeURIComponent(f.email.trim())}`);
     error.hidden = true;
@@ -321,6 +344,8 @@ info.addEventListener("submit", async (e) => {
   } catch (err) {
     error.textContent = err.message;
     error.hidden = false;
+  } finally {
+    submit.disabled = false;
   }
 });
 

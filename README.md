@@ -3,7 +3,7 @@
 A storefront for gaming laptops, PC components, peripherals and consoles. Built on the
 MERN stack: MongoDB Atlas, an Express API, a React admin page and Node.js. The storefront is plain
 JavaScript and reads the catalog from the API; product photos and look text come from `js/catalog.json`.
-Accounts, orders and the catalog live in MongoDB; the cart and wishlist are persisted in `localStorage`.
+Accounts, orders and the catalog live in MongoDB. Each signed-in account has its own cart and wishlist, saved on the server (`GET /api/auth/me/saved`, `PUT /api/auth/me/cart`, `PUT /api/auth/me/wishlist`); a guest's stay in `localStorage` and move into the account at sign-in.
 
 ## Run it
 
@@ -81,7 +81,7 @@ js/art.js, util.js    product line art and icons; formatting/dialog helpers
 - Search, filter and sort products client-side
 - Product quick view with variants, specs and stock
 - Shopping cart with quantity management (persisted in `localStorage`)
-- Wishlist (persisted in `localStorage`)
+- Wishlist (saved to the account when signed in, `localStorage` for guests)
 - Shipping region selection and cost estimation
 - Newsletter sign-up, stored once per address
 - Sign-in lockout: 10 failed attempts from one IP for one email locks it for 15 minutes

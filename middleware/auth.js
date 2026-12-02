@@ -13,7 +13,9 @@ export function parseCookies(header = "") {
   const out = {};
   for (const part of String(header).split(";")) {
     const eq = part.indexOf("=");
-    if (eq > 0) out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+    if (eq <= 0) continue;
+    const raw = part.slice(eq + 1).trim();
+    try { out[part.slice(0, eq).trim()] = decodeURIComponent(raw); } catch { out[part.slice(0, eq).trim()] = raw; } // a stray "%" must not throw
   }
   return out;
 }

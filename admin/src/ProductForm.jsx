@@ -61,6 +61,7 @@ export default function ProductForm({ product, brands, categories, onSave, onClo
 
   async function submit(e) {
     e.preventDefault();
+    if (saving || uploading) return; // Enter in a field while photos upload would drop them
     setSaving(true);
     setError("");
     try {
@@ -140,7 +141,7 @@ export default function ProductForm({ product, brands, categories, onSave, onClo
         <p role="alert" className="notice bad">{error}</p>
         <div className="foot">
           <button type="button" className="btn" disabled={saving} onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={saving}>{saving ? "Saving" : "Save product"}</button>
+          <button type="submit" className="btn primary" disabled={saving || uploading}>{saving ? "Saving" : uploading ? "Wait for photos" : "Save product"}</button>
         </div>
       </form>
     </dialog>
