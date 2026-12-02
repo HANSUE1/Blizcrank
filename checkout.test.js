@@ -223,3 +223,19 @@ test("malformed ids and cookies get clean errors, not crashes", { skip }, async 
   const res = await fetch(`${base}/auth/logout`, { method: "POST", headers: { Cookie: "bz_session=%E0%A4%A" } });
   assert.equal(res.status, 200);
 });
+
+test("the admin page is served to admins only", { skip }, async () => {
+  const page = (cookie) => fetch(base.replace(/\/api$/, "/admin/"), { redirect: "manual", headers: cookie ? { Cookie: cookie } : {} });
+  const signIn = async (email, password, role) => {
+    await client()("/auth/register", { method: "POST", body: { email, password } });
+    if (role) await User.updateOne({ email }, { role });
+    const res = await fetch(`${base}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+    return res.headers.get("set-cookie").split(";")[0];
+  };
+  for (const cookie of [null, "bz_session=forged", await signIn("shopper-page@example.com", "shopper-pass"), await signIn("student-page@example.com", "student-pass", "student")]) {
+    const res = await page(cookie);
+    assert.deepEqual([res.status, res.headers.get("location")], [302, "/#account"], String(cookie));
+  }
+  const admin = await page(await signIn("page-admin@example.com", "admin-pass-1", "admin"));
+  assert.deepEqual([admin.status, admin.headers.get("cache-control")], [200, "no-store"]);
+});

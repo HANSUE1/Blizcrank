@@ -36,7 +36,7 @@ export async function api(path, { method = "GET", body } = {}) {
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
   return data;
 }
 
@@ -184,6 +184,18 @@ export async function loadSession() {
     state.user = null; // offline or signed out: browsing continues
   }
   emit("user");
+}
+
+// Asks the server who is signed in now. The cookie is shared by every tab, so another tab may have
+// signed in someone else, or an admin may have changed this account's role. Offline: keep what we have.
+export async function refreshSession() {
+  try {
+    const user = await api("auth/me");
+    const sameRole = user.id === state.user?.id && user.role === state.user?.role;
+    if (!sameRole) setUser(user);
+  } catch (err) {
+    if (err.status === 401 && state.user) setUser(null);
+  }
 }
 
 // Profile and address edits pass the same account back; only a different account swaps the cart and wishlist.

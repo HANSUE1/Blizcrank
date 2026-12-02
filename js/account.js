@@ -2,7 +2,7 @@
 // Order lookup works for guests too — orders live on the server.
 
 import { esc, money, fmtDate, openDialog, setupDialog, dialogHead } from "./util.js";
-import { state, setUser, logout, api } from "./store.js";
+import { state, setUser, logout, api, refreshSession, on } from "./store.js";
 import { paymentLabel } from "./cart.js";
 
 const dlg = document.getElementById("account-dialog");
@@ -141,15 +141,26 @@ function userView(user) {
 
 // ---- rendering ---------------------------------------------------------------
 
+const identity = (u) => (u ? `${u.id}|${u.role}` : "guest");
+let shownAs = null; // the account and role the open dialog was drawn for
+
 function renderAccount() {
+  shownAs = identity(state.user);
   dlg.innerHTML = state.user ? userView(state.user) : guestView();
   if (state.user) loadMyOrders();
 }
 
-export function openAccount() {
+// Another account or a changed role redraws at once, so the admin link never outlives the admin session.
+// Profile and address saves keep the same identity and are left alone.
+on("user", () => { if (dlg.open && identity(state.user) !== shownAs) { editingAddress = null; renderAccount(); } });
+
+// Account controls, the admin link among them, are drawn from the server's answer, never from a stale copy.
+export async function openAccount() {
   editingAddress = null;
+  dlg.innerHTML = dialogHead("Account") + '<p class="muted small center">Checking your session…</p>';
   openDialog(dlg);
-  renderAccount();
+  await refreshSession();
+  if (dlg.open) renderAccount();
 }
 
 async function loadMyOrders() {

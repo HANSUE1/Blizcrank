@@ -1,6 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { state, addToCart, setQty, refreshCart, setRegion, loadCatalog, loadSaved, setUser, toggleWish, LAST_DETAILS_KEY } from "./js/store.js";
+import { state, addToCart, setQty, refreshCart, setRegion, loadCatalog, loadSaved, setUser, toggleWish, refreshSession, LAST_DETAILS_KEY } from "./js/store.js";
 import { fmtDate } from "./js/util.js";
 
 const saved = new Map();
@@ -113,4 +113,29 @@ test("signing in moves the guest's cart and wishlist into the account; signing o
   setUser(null);
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual([state.cart.items.length, Object.keys(state.wished).length], [0, 0]);
+});
+
+test("the session is re-checked with the server: a stale admin copy never outlives the real session", async () => {
+  const reply = (status, body) => async () => ({ ok: status < 400, status, json: async () => body });
+  state.user = { id: "a1", role: "admin" };
+
+  globalThis.fetch = reply(200, { id: "c1", role: "customer" }); // another tab signed in a customer
+  await refreshSession();
+  assert.deepEqual([state.user.id, state.user.role], ["c1", "customer"]);
+
+  state.user = { id: "a1", role: "admin" };
+  globalThis.fetch = reply(200, { id: "a1", role: "customer" }); // demoted
+  await refreshSession();
+  assert.equal(state.user.role, "customer");
+
+  globalThis.fetch = reply(401, { error: "Please sign in." }); // signed out elsewhere
+  await refreshSession();
+  assert.equal(state.user, null);
+
+  state.user = { id: "a1", role: "admin" };
+  globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); }; // offline: keep browsing as-is
+  await refreshSession();
+  assert.equal(state.user.id, "a1");
+  state.user = null;
+  await new Promise((r) => setTimeout(r, 0));
 });

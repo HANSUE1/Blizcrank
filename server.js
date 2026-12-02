@@ -38,7 +38,12 @@ app.get(["/", "/index.html"], (req, res) => res.sendFile("index.html", { root: R
 app.get("/styles.css", (req, res) => res.sendFile("styles.css", { root: ROOT }));
 app.use("/js", express.static(join(ROOT, "js")));
 app.use("/images", express.static(join(ROOT, "images"), { maxAge: "1d" }));
-app.use("/admin", express.static(join(ROOT, "admin/dist")));
+// The admin app is served to admins only; anyone else goes to the store's sign-in. Every admin API checks the role again.
+app.use("/admin", attachUser(models), (req, res, next) => {
+  if (req.user?.role !== "admin") return res.redirect(302, "/#account");
+  res.set("Cache-Control", "no-store"); // never let a browser cache show it to the next person
+  next();
+}, express.static(join(ROOT, "admin/dist")));
 
 app.use((req, res) => res.status(404).json({ error: "Not found" }));
 
