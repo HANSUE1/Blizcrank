@@ -58,12 +58,12 @@ export async function updateUser(req, res) {
       const admins = await User.countDocuments({ role: "admin" });
       if (user.role === "admin" && admins <= 1) throw fail(400, "The store needs at least one other admin.");
       patch.role = body.role;
-      // A demoted or promoted user re-authenticates with their new powers.
-      await Session.deleteMany({ userId: user._id });
     }
   }
   user.set(patch);
   await user.save(); // duplicate email -> E11000 -> 409
+  // A demoted or promoted user re-authenticates with their new powers; only once the new role is saved.
+  if (patch.role) await Session.deleteMany({ userId: user._id });
   res.json(withoutHash(user));
 }
 
