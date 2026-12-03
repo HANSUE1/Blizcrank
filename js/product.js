@@ -20,7 +20,7 @@ function stockText(v) {
     return `<span class="stock is-pre">Pre-order · ${when}</span>`;
   }
   if (v.stock <= 3) return `<span class="stock is-low">Only ${v.stock} left in stock</span>`;
-  return '<span class="stock is-in">In stock · ships in 1–2 days</span>';
+  return '<span class="stock is-in">In stock · ships in 1–3 days in Metro Manila</span>';
 }
 
 // Outline of the product drawn to scale beside a bank card (85.6 × 54 mm), an object everyone has held.

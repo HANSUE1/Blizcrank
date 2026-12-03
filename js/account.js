@@ -193,7 +193,8 @@ function timelineHTML(o) {
 export function showOrder(o) {
   const a = o.shippingAddress;
   const shipments = (o.shipments || []).map((s) =>
-    `<p class="small">${esc(s.carrier)}${s.trackingNumber ? ` · tracking <strong>${esc(s.trackingNumber)}</strong>` : ""} · ${esc(s.status.replace(/_/g, " "))}</p>`).join("");
+    `<p class="small">${[s.carrier && esc(s.carrier), s.trackingNumber && `tracking <strong>${esc(s.trackingNumber)}</strong>`,
+      esc(s.status.replace(/_/g, " "))].filter(Boolean).join(" · ")}</p>`).join("");
   info.innerHTML = dialogHead(`Order ${esc(o.orderNumber)}`, `Placed ${fmtDate(o.placedAt, true)}`) + `
     <div class="info-body">
       ${timelineHTML(o)}

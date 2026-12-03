@@ -335,6 +335,7 @@ dlg.addEventListener("submit", async (e) => {
     loadCatalog().catch(() => {}); // stock and prices changed on the server
   } catch (err) {
     showToast(esc(err.message));
+    if (err.status === 409) loadCatalog().catch(() => {}); // sold out meanwhile: show the real stock on the next submit
   } finally {
     submit.disabled = false;
   }

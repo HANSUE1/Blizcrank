@@ -117,11 +117,11 @@ const safeHref = (link) => (/^(https?:\/\/|\/(?!\/))/i.test(link || "") ? link :
 
 export function renderWhy() {
   const rates = state.rates.filter((r) => r.freeOverCents);
-  const first = rates[0];
+  const [first, ...others] = rates;
   document.getElementById("why-figure").innerHTML = first ? `
     <p class="figure">${money(first.freeOverCents)}</p>
     <p>Spend this and shipping in ${esc(first.region)} is free.
-      ${rates.slice(1).map((r) => `${esc(r.region)} over ${money(r.freeOverCents)}`).join(", ")}.</p>` : "";
+      ${others.length ? `${others.map((r) => `${esc(r.region)} over ${money(r.freeOverCents)}`).join(", ")}.` : ""}</p>` : "";
 
   document.getElementById("why-banners").innerHTML = state.banners.length ? `<ul class="banner-list">${state.banners.map((b) => `
     <li><a href="${esc(safeHref(b.ctaLink))}" data-link="${esc(b.ctaLink || "")}">${esc(b.title)}</a>

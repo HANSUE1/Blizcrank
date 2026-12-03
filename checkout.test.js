@@ -137,6 +137,16 @@ test("saving an order with blank tracking fields adds no shipment", { skip }, as
   assert.deepEqual([saved.status, saved.body.shipments.length], [200, 0]);
 });
 
+test("a refused order update leaves stock untouched", { skip }, async () => {
+  const admin = await adminClient("refused-admin@example.com");
+  const { product, variantId } = await productWithStock("REFUSE-1", 1);
+  const order = (await client()("/orders", { method: "POST", body: orderBody(variantId) })).body;
+  const res = await admin(`/orders/${order._id}`, { method: "PATCH", body: { status: "cancelled", shipmentStatus: "lost-in-space" } });
+  assert.equal(res.status, 400);
+  assert.equal((await Order.findById(order._id).lean()).status, "pending");
+  assert.equal(await stockOf(product._id), 0); // still held by the open order
+});
+
 test("passwords are used exactly as typed, spaces included", { skip }, async () => {
   const api = client();
   assert.equal((await api("/auth/register", { method: "POST", body: { email: "space@example.com", password: "  two words  " } })).status, 201);

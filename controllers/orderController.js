@@ -223,7 +223,10 @@ export async function updateOrder(req, res) {
   const nextPayment = inSet(PAYMENT_STATUSES, str(body.paymentStatus, 20));
   if (body.status !== undefined && !nextStatus) throw fail(400, "Unknown order status.");
   if (body.paymentStatus !== undefined && !nextPayment) throw fail(400, "Unknown payment status.");
+  const shipmentStatus = inSet(SHIPMENT_STATUSES, str(body.shipmentStatus, 20));
+  if (body.shipmentStatus !== undefined && !shipmentStatus) throw fail(400, "Unknown shipment status.");
 
+  // Every check is above this line: once stock moves, only a failed save may undo it.
   // Closing an order puts its stock back; reopening takes it again (409 when it has sold out since).
   const wasOpen = !CLOSED.includes(order.status);
   const willBeOpen = !CLOSED.includes(nextStatus ?? order.status);
@@ -241,9 +244,7 @@ export async function updateOrder(req, res) {
 
   const carrier = body.carrier !== undefined ? str(body.carrier, 80) : undefined;
   const trackingNumber = body.trackingNumber !== undefined ? str(body.trackingNumber, 80) : undefined;
-  const shipmentStatus = inSet(SHIPMENT_STATUSES, str(body.shipmentStatus, 20));
   if (carrier !== undefined || trackingNumber !== undefined || body.shipmentStatus !== undefined) {
-    if (body.shipmentStatus !== undefined && !shipmentStatus) throw fail(400, "Unknown shipment status.");
     const shipment = order.shipments[order.shipments.length - 1];
     const nothingToTrack = !carrier && !trackingNumber && (shipmentStatus ?? "pending") === "pending";
     if (!shipment && nothingToTrack) {
