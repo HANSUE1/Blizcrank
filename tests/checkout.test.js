@@ -185,6 +185,29 @@ test("admins can read and edit accounts but never see password hashes", { skip }
   for (const user of [read.body, edited.body, ...list.body]) assert.equal("passwordHash" in user, false);
 });
 
+test("only the superadmin grants, revokes or touches admin access", { skip }, async () => {
+  const boss = await adminClient("boss@example.com");
+  await User.updateOne({ email: "boss@example.com" }, { isSuperAdmin: true });
+  const staff = await adminClient("staff@example.com");
+  const staffId = (await staff("/auth/me")).body.id;
+  const shopper = (await client()("/auth/register", { method: "POST", body: { email: "shopper@example.com", password: "shopper-pass" } })).body;
+  const patch = (api, id, body) => api(`/users/${id}`, { method: "PATCH", body }).then((r) => r.status);
+
+  // A regular admin edits customers but cannot grant admin, nor change or delete an admin.
+  assert.equal(await patch(staff, shopper.id, { firstName: "Sam" }), 200);
+  assert.equal(await patch(staff, shopper.id, { role: "admin" }), 403);
+  const bossId = (await boss("/auth/me")).body.id;
+  assert.equal(await patch(staff, bossId, { firstName: "X" }), 403);
+  assert.equal((await staff(`/users/${bossId}`, { method: "DELETE" })).status, 403);
+  assert.equal((await staff("/auth/me")).body.isSuperAdmin, false);
+
+  // The superadmin grants and revokes admin access.
+  assert.equal(await patch(boss, shopper.id, { role: "admin" }), 200);
+  assert.equal(await patch(boss, shopper.id, { role: "customer" }), 200);
+  assert.equal(await patch(boss, staffId, { role: "customer" }), 200);
+  assert.equal((await User.findOne({ email: "staff@example.com" })).role, "customer");
+});
+
 test("newsletter sign-ups are stored once per address", { skip }, async () => {
   for (const email of ["News@Example.com", "news@example.com"]) {
     assert.equal((await client()("/newsletter", { method: "POST", body: { email } })).status, 201);

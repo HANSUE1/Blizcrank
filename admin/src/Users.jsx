@@ -60,7 +60,7 @@ export default function Users({ me }) {
         <div>
           <h1>Customers and staff</h1>
           <p className="sub">
-            {!users ? "Loading accounts…" : `${all.length} account${all.length === 1 ? "" : "s"}${search.trim() ? " found" : ""}, ${admins} with admin access. Admins can change products, orders and roles.`}
+            {!users ? "Loading accounts…" : `${all.length} account${all.length === 1 ? "" : "s"}${search.trim() ? " found" : ""}, ${admins} with admin access. Admins can change products, orders and customer accounts; only the superadmin grants or revokes admin access.`}
           </p>
         </div>
       </header>
@@ -84,6 +84,8 @@ export default function Users({ me }) {
             {!users && [0, 1, 2].map((i) => <tr key={i} className="loading"><td /><td /><td /><td /></tr>)}
             {all.map((u) => {
               const isMe = String(u._id) === String(me.id);
+              // Mirrors the server: only the superadmin touches admin accounts or grants admin access.
+              const locked = isMe ? "You cannot change your own access." : u.role === "admin" && !me.isSuperAdmin ? "Only the superadmin can change admin accounts." : "";
               return (
                 <tr key={u._id}>
                   <td data-label="Account" className="name">
@@ -91,20 +93,20 @@ export default function Users({ me }) {
                     <span className="sub">{u.email}</span>
                   </td>
                   <td data-label="Access">
-                    {isMe ? (
-                      <span className="locked" title="You cannot change your own access.">
-                        <Icon name="lock" />{LABEL[u.role]}<span className="sr-only"> (locked: you cannot change your own access)</span>
+                    {locked ? (
+                      <span className="locked" title={locked}>
+                        <Icon name="lock" />{u.isSuperAdmin ? "Superadmin" : LABEL[u.role]}<span className="sr-only"> (locked: {locked})</span>
                       </span>
                     ) : (
                       <select value={u.role} disabled={Boolean(busy)} onChange={(e) => setRole(u, e.target.value)} aria-label={`Access for ${u.email}`}>
                         {/* Student is not picked here; it only shows for accounts that already have it. */}
-                        {ROLES.filter(([r]) => r !== "student" || u.role === "student").map(([r, label]) => <option key={r} value={r}>{label}</option>)}
+                        {ROLES.filter(([r]) => (r !== "student" || u.role === "student") && (r !== "admin" || me.isSuperAdmin)).map(([r, label]) => <option key={r} value={r}>{label}</option>)}
                       </select>
                     )}
                   </td>
                   <td data-label="Joined" className="muted">{dateOf(u.createdAt)}</td>
                   <td className="actions">
-                    {!isMe && <button type="button" className="btn text" aria-label={`Delete ${u.email}`} disabled={Boolean(busy)} onClick={() => remove(u)}>Delete</button>}
+                    {!locked && <button type="button" className="btn text" aria-label={`Delete ${u.email}`} disabled={Boolean(busy)} onClick={() => remove(u)}>Delete</button>}
                   </td>
                 </tr>
               );

@@ -41,6 +41,7 @@ function publicUser(user) {
     lastName: user.lastName,
     phone: user.phone,
     role: user.role,
+    isSuperAdmin: Boolean(user.isSuperAdmin),
     addresses: user.addresses ?? [],
     createdAt: user.createdAt,
   };

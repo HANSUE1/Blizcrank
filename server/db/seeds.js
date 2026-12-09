@@ -16,19 +16,19 @@ const SEEDED = [Product, Category, Brand, Banner, ShippingRate];
 
 // Demo accounts for the storefront and admin login screens.
 const DEMO_USERS = [
-  { email: "admin@blitzcrank.test", password: "admin12345", role: "admin", firstName: "Store", lastName: "Admin" },
+  { email: "admin@blitzcrank.test", password: "admin12345", role: "admin", isSuperAdmin: true, firstName: "Store", lastName: "Admin" },
   { email: "customer@blitzcrank.test", password: "customer12345", role: "customer", firstName: "Demo", lastName: "Customer" },
 ];
 
 async function seedUsers() {
-  for (const { email, password, role, firstName, lastName } of DEMO_USERS) {
+  for (const { email, password, role, isSuperAdmin = false, firstName, lastName } of DEMO_USERS) {
     const passwordHash = await hashPassword(password);
     const before = await User.findOne({ email });
     if (before) {
-      before.set({ passwordHash, role, firstName, lastName }); // keep the demo login working
+      before.set({ passwordHash, role, isSuperAdmin, firstName, lastName }); // keep the demo login working
       await before.save();
     } else {
-      await User.create({ email, passwordHash, role, firstName, lastName });
+      await User.create({ email, passwordHash, role, isSuperAdmin, firstName, lastName });
     }
   }
   console.log(`[seed] Users: ${DEMO_USERS.map((u) => `${u.email} (${u.role})`).join(", ")}`);

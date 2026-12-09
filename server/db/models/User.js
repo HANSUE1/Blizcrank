@@ -54,6 +54,8 @@ const userSchema = new mongoose.Schema(
       default: "customer",
       index: true,
     },
+    // The one admin who can grant and revoke admin access. Set by the seed or in the database, never through the API.
+    isSuperAdmin: { type: Boolean, default: false },
     emailVerified: { type: Boolean, default: false },
     addresses: [addressSchema],
     // Product slugs this account saved. Per account, so people sharing a browser never see each other's.

@@ -13,6 +13,13 @@ function withoutHash(user) {
   return rest;
 }
 
+// Admin accounts, and admin access itself, answer to the superadmin only.
+function guardAdmins(req, user, nextRole) {
+  if (req.user.isSuperAdmin) return;
+  if (user.role === "admin") throw fail(403, "Only the superadmin can change or delete admin accounts.");
+  if (nextRole === "admin") throw fail(403, "Only the superadmin can grant admin access.");
+}
+
 async function findUser(id) {
   const user = isObjectId(id) ? await User.findById(id) : null;
   if (!user) throw fail(404, "User not found.");
@@ -42,6 +49,7 @@ export async function updateUser(req, res) {
   const user = await findUser(req.params.id);
   const body = req.body ?? {};
   const patch = {};
+  guardAdmins(req, user, body.role);
 
   if (body.firstName !== undefined) patch.firstName = str(body.firstName, 100);
   if (body.lastName !== undefined) patch.lastName = str(body.lastName, 100);
@@ -71,6 +79,7 @@ export async function updateUser(req, res) {
 export async function deleteUser(req, res) {
   const user = await findUser(req.params.id);
   if (String(user._id) === String(req.user._id)) throw fail(400, "You cannot delete your own account.");
+  guardAdmins(req, user);
   if (user.role === "admin" && (await User.countDocuments({ role: "admin" })) <= 1) {
     throw fail(400, "The store needs at least one admin.");
   }
