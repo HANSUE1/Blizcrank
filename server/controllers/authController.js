@@ -33,7 +33,7 @@ function noteFail(key, now = Date.now()) {
   else fails.set(key, { count: 1, since: now });
 }
 
-export function publicUser(user) {
+function publicUser(user) {
   return {
     id: user._id,
     email: user.email,

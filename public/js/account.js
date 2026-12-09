@@ -201,7 +201,7 @@ function timelineHTML(o) {
     `<li class="${i <= current ? "is-done" : ""}${i === current ? " is-current" : ""}"${i === current ? ' aria-current="step"' : ""}><span></span>${label}</li>`).join("")}</ol>`;
 }
 
-export function showOrder(o) {
+function showOrder(o) {
   const a = o.shippingAddress;
   const shipments = (o.shipments || []).map((s) =>
     `<p class="small">${[s.carrier && esc(s.carrier), s.trackingNumber && `tracking <strong>${esc(s.trackingNumber)}</strong>`,

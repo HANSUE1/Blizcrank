@@ -27,7 +27,8 @@ test("only storefront files are public; admin APIs need a session", async () => 
   try {
     for (const p of ["/", "/index.html", "/styles.css", "/js/main.js?v=3"]) assert.equal(await status(port, p), 200, p);
     for (const p of ["/.env", "/../.env", "/js/../.env", "/js/../../.env", "/js/..%2f..%2f.env", "/js/%2e%2e/%2e%2e/.env", "/js/..%5c..%5c.env",
-      "/admin/../../.env", "/server.js", "/package.json", "/db/index.js", "/controllers/productController.js", "/admin/src/App.jsx", "/.git/config"]) {
+      "/admin/../../.env", "/server.js", "/package.json", "/db/index.js", "/controllers/productController.js", "/admin/src/App.jsx", "/.git/config",
+      "/server/server.js", "/server/data/catalog.json", "/js/catalog.json", "/public/index.html", "/tests/server.test.js"]) {
       const code = await status(port, p);
       const signIn = code === 302 && p.startsWith("/admin/"); // non-admins are sent to the store's sign-in
       assert.ok(code === 404 || code === 403 || code === 400 || signIn, `${p} returned ${code}`);

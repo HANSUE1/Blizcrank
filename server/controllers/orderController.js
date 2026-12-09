@@ -3,11 +3,12 @@ import { models } from "../db/index.js";
 import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
 
 const { Product, Order, ShippingRate } = models;
-const PAYMENT_PROVIDERS = new Set(["cod", "gcash"]);
-
-export const ORDER_STATUSES = ["pending", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"];
-export const PAYMENT_STATUSES = ["unpaid", "paid", "partially_paid", "refunded"];
-export const SHIPMENT_STATUSES = ["pending", "shipped", "in_transit", "out_for_delivery", "delivered", "failed", "returned"];
+// The allowed values come from the Order model, so the checks here and the schema never disagree.
+const enumOf = (schema, path) => schema.path(path).enumValues;
+const PAYMENT_PROVIDERS = enumOf(Order.schema.path("payments").schema, "provider");
+const ORDER_STATUSES = enumOf(Order.schema, "status");
+const PAYMENT_STATUSES = enumOf(Order.schema, "paymentStatus");
+const SHIPMENT_STATUSES = enumOf(Order.schema.path("shipments").schema, "status");
 
 export function newOrderNumber() {
   return "BZ-" + randomBytes(4).toString("hex").toUpperCase(); // e.g. BZ-7F2A9C4E
@@ -110,7 +111,7 @@ async function releaseStock(items) {
 }
 
 // Takes stock for every line or for none: when one line cannot be filled, the lines already taken go back.
-export async function reserveStock(items) {
+async function reserveStock(items) {
   const taken = [];
   for (const i of items) {
     const { modifiedCount } = await Product.updateOne(
@@ -136,7 +137,7 @@ export async function createOrder(req, res) {
   const email = str(req.body?.email).toLowerCase();
   if (!EMAIL_RE.test(email)) throw fail(400, "Enter a valid email address.");
   const provider = str(req.body?.paymentProvider, 20);
-  if (!PAYMENT_PROVIDERS.has(provider)) throw fail(400, "Choose a payment method.");
+  if (!PAYMENT_PROVIDERS.includes(provider)) throw fail(400, "Choose a payment method.");
   const shippingAddress = readShippingAddress(req.body);
 
   const rate = await ShippingRate.findOne({ region: shippingAddress.region, isActive: { $ne: false } });

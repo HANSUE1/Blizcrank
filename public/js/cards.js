@@ -18,7 +18,7 @@ export function mediaHTML(p, imageUrl = p.imageUrl) {
   return `<div class="media-bg">${art(p.card.art, esc(p.card.color))}</div>`;
 }
 
-export function priceHTML(p) {
+function priceHTML(p) {
   if (p.variantCount > 1 && p.fromPriceCents !== p.priceCents) {
     return `<span class="price"><small>From</small> ${money(p.fromPriceCents)}</span>`;
   }
