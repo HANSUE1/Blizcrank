@@ -185,7 +185,8 @@ export async function myOrders(req, res) {
 }
 
 export async function lookupOrder(req, res) {
-  const orderNumber = str(req.query.orderNumber, 40).toUpperCase();
+  // Forgiving of how it was copied: "bz-7f2a 9c4e", "BZ7F2A9C4E" and "7F2A9C4E" all find BZ-7F2A9C4E.
+  const orderNumber = "BZ-" + str(req.query.orderNumber, 40).toUpperCase().replace(/\s+/g, "").replace(/^BZ-?/, "");
   const email = str(req.query.email).toLowerCase();
   const order = await Order.findOne({ orderNumber, email }).lean();
   if (!order) throw fail(404, "No order matches that order number and email.");

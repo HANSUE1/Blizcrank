@@ -79,6 +79,18 @@ test("checkout accepts cod and gcash, rejects removed payment methods", { skip }
   }
 });
 
+test("order lookup forgives case, spaces and a missing BZ- prefix, but needs the right email", { skip }, async () => {
+  const { variantId } = await productWithStock("LOOK-1", 2);
+  const { body: order } = await client()("/orders", { method: "POST", body: orderBody(variantId) });
+  const digits = order.orderNumber.slice(3);
+  for (const typed of [order.orderNumber, order.orderNumber.toLowerCase(), `BZ${digits}`, digits, ` ${digits.slice(0, 4)} ${digits.slice(4)} `]) {
+    const res = await client()(`/orders/lookup?orderNumber=${encodeURIComponent(typed)}&email=BUYER@example.com`);
+    assert.equal(res.status, 200, `"${typed}" should find the order`);
+  }
+  const wrong = await client()(`/orders/lookup?orderNumber=${digits}&email=someone@example.com`);
+  assert.equal(wrong.status, 404);
+});
+
 test("two shoppers racing for the last unit: exactly one gets it", { skip }, async () => {
   const { product, variantId } = await productWithStock("RACE-1", 1);
   const results = await Promise.all([1, 2, 3].map(() => client()("/orders", { method: "POST", body: orderBody(variantId) })));

@@ -2,8 +2,8 @@
 // Order lookup works for guests too — orders live on the server.
 
 import { esc, money, fmtDate, openDialog, setupDialog, dialogHead, busyLabel } from "./util.js";
-import { state, setUser, logout, api, refreshSession, on } from "./store.js";
-import { paymentLabel } from "./cart.js";
+import { state, setUser, logout, api, refreshSession, on, readStored, LAST_DETAILS_KEY } from "./store.js";
+import { paymentLabel, gcashPayHTML } from "./cart.js";
 
 const dlg = document.getElementById("account-dialog");
 const info = document.getElementById("info-dialog");
@@ -174,17 +174,18 @@ export async function openAccount() {
   if (!state.user) focusFirstField(dlg);
 }
 
-async function loadMyOrders() {
+// root: the dialog whose order list to fill (the account, or Order status).
+async function loadMyOrders(root = dlg) {
   if (!state.user) return;
   const userId = state.user.id;
   try {
     const orders = await api("orders/mine");
     if (state.user?.id !== userId) return; // another account signed in while this loaded
-    const box = dlg.querySelector("[data-orders]");
+    const box = root.querySelector("[data-orders]");
     if (box) box.innerHTML = ordersHTML(orders);
     myOrders = orders;
   } catch {
-    const box = dlg.querySelector("[data-orders]");
+    const box = root.querySelector("[data-orders]");
     if (box) box.innerHTML = '<p class="muted small">Could not load your orders.</p>';
   }
 }
@@ -201,7 +202,21 @@ function timelineHTML(o) {
     `<li class="${i <= current ? "is-done" : ""}${i === current ? " is-current" : ""}"${i === current ? ' aria-current="step"' : ""}><span></span>${label}</li>`).join("")}</ol>`;
 }
 
-function showOrder(o) {
+// How the payment stands, in the shopper's words: cash on delivery is not "unpaid", it is paid at the door.
+function paymentText(o) {
+  const provider = o.payments[0]?.provider;
+  if (o.paymentStatus === "unpaid") return provider === "cod" ? "pay the rider on delivery" : "waiting for payment";
+  return o.paymentStatus.replace(/_/g, " ");
+}
+
+// When an order still on its way should arrive, from the region's delivery time.
+function etaHTML(o) {
+  const rate = state.rates.find((r) => r.region === o.region);
+  if (!rate || !["pending", "paid", "processing", "shipped"].includes(o.status)) return "";
+  return `<p class="muted small">Usually arrives ${rate.etaDays[0]}–${rate.etaDays[1]} days after it ships.</p>`;
+}
+
+export function showOrder(o) {
   const a = o.shippingAddress;
   const shipments = (o.shipments || []).map((s) =>
     `<p class="small">${[s.carrier && esc(s.carrier), s.trackingNumber && `tracking <strong>${esc(s.trackingNumber)}</strong>`,
@@ -210,6 +225,8 @@ function showOrder(o) {
     <div class="info-body">
       ${timelineHTML(o)}
       ${shipments}
+      ${etaHTML(o)}
+      ${gcashPayHTML(o)}
       <ul class="lines lines-compact">${o.items.map((i) => `
         <li class="line"><div class="line-info"><p class="line-name">${i.quantity} × ${esc(i.productName)}</p>
           ${i.variantName !== "Standard" ? `<p class="muted small">${esc(i.variantName)}</p>` : ""}</div>
@@ -219,7 +236,7 @@ function showOrder(o) {
         <div><dt>Shipping</dt><dd>${o.shippingCents ? money(o.shippingCents) : "Free"}</dd></div>
         <div class="total"><dt>Total</dt><dd>${money(o.totalCents)}</dd></div>
       </dl>
-      <p class="muted small">Ship to ${[a.recipientName || a.name, a.line1, a.barangay, a.city, a.province].filter(Boolean).map(esc).join(", ")} · Payment: ${esc(paymentLabel(o.payments[0]?.provider))} (${esc(o.paymentStatus)})</p>
+      <p class="muted small">Ship to ${[a.recipientName || a.name, a.line1, a.barangay, a.city, a.province].filter(Boolean).map(esc).join(", ")} · Payment: ${esc(paymentLabel(o.payments[0]?.provider))} (${esc(paymentText(o))})</p>
       ${o.notes ? `<p class="muted small">Notes: ${esc(o.notes)}</p>` : ""}
     </div>`;
   openDialog(info);
@@ -355,17 +372,31 @@ const BUSY = {
 
 // ---- guest order lookup -------------------------------------------------------
 
+// Signed in: the account's orders come first, one tap each. The form below finds any other order;
+// it starts filled with this shopper's email, and for a guest with their last order number too.
 export function openOrderLookup() {
-  info.innerHTML = dialogHead("Order status", "Enter the order number from your confirmation and the email you used.") + `
+  const last = state.user ? null : readStored(LAST_DETAILS_KEY, null);
+  const email = state.user?.email || last?.email || "";
+  info.innerHTML = dialogHead("Order status", state.user ? "" : "Enter the order number from your confirmation and the email you used.") +
+    (state.user ? `<section class="info-body"><h3 class="pd-h">Your orders</h3><div data-orders><p class="muted small">Loading…</p></div></section>` : "") + `
     <form class="info-body" id="lookup-form">
-      <label class="field"><span>Order number</span><input name="orderNumber" placeholder="BZ-XXXXXXXX" required maxlength="40" autocomplete="off" /></label>
-      <label class="field"><span>Email</span><input type="email" name="email" required autocomplete="email" /></label>
+      ${state.user ? '<h3 class="pd-h">Track another order</h3>' : ""}
+      <label class="field"><span>Order number</span><input name="orderNumber" placeholder="BZ-XXXXXXXX" required maxlength="40" autocomplete="off" value="${esc(last?.orderNumber || "")}" /></label>
+      <label class="field"><span>Email</span><input type="email" name="email" required autocomplete="email" value="${esc(email)}" /></label>
       <p class="form-error" role="alert" hidden></p>
       <button class="btn btn-gold btn-block" type="submit">Track order</button>
     </form>`;
   openDialog(info);
-  focusFirstField(info);
+  if (state.user) loadMyOrders(info);
+  // The first empty field, or the button when everything is already filled in.
+  const form = info.querySelector("#lookup-form");
+  ([...form.querySelectorAll("input")].find((i) => !i.value) ?? form.querySelector('[type="submit"]')).focus();
 }
+
+info.addEventListener("click", (e) => {
+  const order = myOrders.find((o) => o.orderNumber === e.target.closest("[data-order]")?.dataset.order);
+  if (order) showOrder(order);
+});
 
 info.addEventListener("submit", async (e) => {
   if (e.target.id !== "lookup-form") return;

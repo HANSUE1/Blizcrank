@@ -3,6 +3,7 @@
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto, busyLabel } from "./util.js";
 import { state, on, refreshCart, setRegion, setQty, removeItem, addToCart, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY, LAST_DETAILS_KEY } from "./store.js";
 import { art, CART_ICON } from "./art.js";
+import { showOrder } from "./account.js";
 
 const dlg = document.getElementById("cart-drawer");
 setupDialog(dlg);
@@ -139,8 +140,11 @@ function applyPrefill(kind) {
   showToast(kind === "last" ? "Filled with your last order details" : `Filled with “${address.label || "Home"}”`);
 }
 
+let checkoutFor = null; // the account the checkout form was filled for
+
 function checkoutView() {
   const c = state.cart;
+  checkoutFor = state.user?.id ?? null;
   const addr = defaultAddress();
   const who = addr?.recipientName || [state.user?.firstName, state.user?.lastName].filter(Boolean).join(" ") || "";
   const v = (key) => esc(addr?.[key] || "");
@@ -156,7 +160,9 @@ function checkoutView() {
     </header>
     <form class="checkout" id="checkout-form">
       <h2 class="dlg-title">Checkout</h2>
-      <p class="muted small">Signed in as <strong>${esc(state.user?.email || "guest")}</strong>. Demo store: GCash shows a mock QR, no real payment is processed.</p>
+      <p class="muted small">${state.user ? `Signed in as <strong>${esc(state.user.email)}</strong>.`
+        : `Checking out as a guest. <button class="link-btn" type="button" data-link="#account">Sign in</button> to use your saved addresses.`}
+        Demo store: GCash shows a mock QR, no real payment is processed.</p>
       <fieldset>
         <legend class="field-label">Contact</legend>
         <label class="field"><span>Email (to track your order)</span><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@email.com" value="${esc(state.user?.email || "")}" /></label>
@@ -226,20 +232,24 @@ function gcashQrSVG(seed) {
   </svg>`;
 }
 
-function doneView() {
-  const o = placedOrder;
-  const isGcash = o.payments[0].provider === "gcash";
-  const payNote = o.payments[0].provider === "cod"
-    ? "Pay the rider in cash when your order arrives."
-    : "";
-  const gcashBlock = isGcash ? `
+// The GCash code and amount for an order still waiting for payment; shown after checkout and again when tracking it.
+export function gcashPayHTML(o) {
+  if (o.payments?.[0]?.provider !== "gcash" || o.paymentStatus !== "unpaid" || ["cancelled", "refunded"].includes(o.status)) return "";
+  return `
       <div class="gcash-pay">
         <p class="gcash-pay-title">Pay with GCash</p>
-        <p class="muted small">Scan this code in the GCash app, or screenshot it and upload through Order status. (Demo store — the QR is a mock, no real payment is processed.)</p>
+        <p class="muted small">Scan this code in the GCash app. You can find it again any time under Track an order. (Demo store — the QR is a mock, no real payment is processed.)</p>
         ${gcashQrSVG(o.orderNumber + ":" + o.totalCents)}
         <p class="gcash-amount">Amount due · <strong>${money(o.totalCents)}</strong></p>
         <p class="muted small">Order number <strong>${esc(o.orderNumber)}</strong> is the payment reference.</p>
-      </div>` : "";
+      </div>`;
+}
+
+function doneView() {
+  const o = placedOrder;
+  const payNote = o.payments[0].provider === "cod"
+    ? "Pay the rider in cash when your order arrives."
+    : "";
   return dialogHead("Order placed") + `
     <div class="done">
       <div class="done-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
@@ -251,10 +261,11 @@ function doneView() {
         <div><dt>Ship to</dt><dd>${esc(o.shippingAddress.city)}, ${esc(o.shippingAddress.region)}</dd></div>
         <div class="total"><dt>Total</dt><dd>${money(o.totalCents)}</dd></div>
       </dl>
-      ${gcashBlock}
+      ${gcashPayHTML(o)}
       ${payNote ? `<p class="muted small">${payNote}</p>` : ""}
-      <p class="muted small">Track it any time with <strong>Order status</strong> using your order number and email.</p>
-      <button class="btn btn-gold btn-block" type="button" data-close>Continue shopping</button>
+      <p class="muted small">${state.user ? "It is saved under Order history in your account." : "Track an order, at the bottom of every page, finds it again with this number and your email."}</p>
+      <button class="btn btn-gold btn-block" type="button" data-cart="track">Track this order</button>
+      <button class="btn btn-ghost btn-block" type="button" data-close>Continue shopping</button>
     </div>`;
 }
 
@@ -299,6 +310,7 @@ dlg.addEventListener("click", (e) => {
       show("checkout");
     }
     else if (act === "back") show("cart");
+    else if (act === "track") showOrder(placedOrder);
   } catch (err) { showToast(esc(err.message)); }
 });
 
@@ -341,7 +353,7 @@ dlg.addEventListener("submit", async (e) => {
     placedOrder = await placeOrder(payload);
     // Remember the contact details for the next order, and file the address away
     // when asked. Neither should stop an order that already went through.
-    if (!state.user) writeStored(LAST_DETAILS_KEY, { email: payload.email, address: { ...payload.shippingAddress } });
+    if (!state.user) writeStored(LAST_DETAILS_KEY, { email: payload.email, address: { ...payload.shippingAddress }, orderNumber: placedOrder.orderNumber });
     if (state.user && fields.saveAddress) {
       api("auth/me/addresses", { method: "POST", body: { ...payload.shippingAddress, label: fields.addressLabel || "" } })
         .then(setUser)
@@ -357,6 +369,9 @@ dlg.addEventListener("submit", async (e) => {
     submit.disabled = false;
   }
 });
+
+// Signing in (or out) from the checkout redraws the form with that account's details and addresses.
+on("user", () => { if (view === "checkout" && (state.user?.id ?? null) !== checkoutFor) render(); });
 
 // Re-render on cart changes, but never wipe a half-filled checkout form.
 on("cart", () => {
