@@ -13,7 +13,8 @@ import { orderRoutes } from "./routes/orderRoutes.js";
 import { userRoutes } from "./routes/userRoutes.js";
 import { newsletterRoutes } from "./routes/newsletterRoutes.js";
 
-const ROOT = fileURLToPath(new URL(".", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url)); // the project folder
+const PUBLIC = join(ROOT, "public");
 
 export const app = express();
 app.disable("x-powered-by");
@@ -33,11 +34,9 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 
-// Only these paths are public. Never serve ROOT itself: it holds server code.
-app.get(["/", "/index.html"], (req, res) => res.sendFile("index.html", { root: ROOT }));
-app.get("/styles.css", (req, res) => res.sendFile("styles.css", { root: ROOT }));
-app.use("/js", express.static(join(ROOT, "js")));
-app.use("/images", express.static(join(ROOT, "images"), { maxAge: "1d" }));
+// The storefront is everything in public/ and nothing else, so server code and .env are never reachable.
+app.use("/images", express.static(join(PUBLIC, "images"), { maxAge: "1d" }));
+app.use(express.static(PUBLIC));
 // The admin app is served to admins only; anyone else goes to the store's sign-in. Every admin API checks the role again.
 app.use("/admin", attachUser(models), (req, res, next) => {
   if (req.user?.role !== "admin") return res.redirect(302, "/#account");

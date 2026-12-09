@@ -1,4 +1,4 @@
-import fallback from "../js/catalog.json" with { type: "json" };
+import fallback from "../data/catalog.json" with { type: "json" };
 import { models } from "../db/index.js";
 import { buildCatalog } from "../db/catalog.js";
 

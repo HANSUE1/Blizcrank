@@ -1,11 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
-import { app } from "./server.js";
-import { mongoose } from "./db/index.js";
-import { models } from "./db/index.js";
-import { hashPassword } from "./db/password.js";
-import { productFields } from "./controllers/productController.js";
+import { app } from "../server/server.js";
+import { mongoose } from "../server/db/index.js";
+import { models } from "../server/db/index.js";
+import { hashPassword } from "../server/db/password.js";
+import { productFields } from "../server/controllers/productController.js";
 
 // Route tests need a MongoDB; the input checks must pass without one.
 const db = await mongoose.connect(

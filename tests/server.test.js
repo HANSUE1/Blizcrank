@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { app } from "./server.js";
-import { mongoose } from "./db/index.js";
-import { buildCatalog } from "./db/catalog.js";
-import { productFields, slugify } from "./controllers/productController.js";
+import { app } from "../server/server.js";
+import { mongoose } from "../server/db/index.js";
+import { buildCatalog } from "../server/db/catalog.js";
+import { productFields, slugify } from "../server/controllers/productController.js";
 
 // Routes that read MongoDB only work when a MongoDB is reachable. Everything else
 // (static-file rules, auth guards, input checks) must pass without one.

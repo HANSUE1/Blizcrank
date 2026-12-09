@@ -1,7 +1,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { state, addToCart, setQty, refreshCart, setRegion, loadCatalog, loadSaved, setUser, toggleWish, refreshSession, LAST_DETAILS_KEY } from "./js/store.js";
-import { fmtDate } from "./js/util.js";
+import { state, addToCart, setQty, refreshCart, setRegion, loadCatalog, loadSaved, setUser, toggleWish, refreshSession, LAST_DETAILS_KEY } from "../public/js/store.js";
+import { fmtDate } from "../public/js/util.js";
 
 const saved = new Map();
 let full = false;
@@ -69,7 +69,7 @@ test("placing an order clears the cart once the server accepts it", async () => 
     bodies.push(JSON.parse(options.body));
     return { ok: true, status: 201, json: async () => ({ orderNumber: "BZ-TEST" }) };
   };
-  const { placeOrder } = await import("./js/store.js");
+  const { placeOrder } = await import("../public/js/store.js");
   const order = await placeOrder({ items: [{ variantId: 1, quantity: 1 }] });
   delete globalThis.fetch;
   assert.equal(order.orderNumber, "BZ-TEST");

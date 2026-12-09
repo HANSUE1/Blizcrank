@@ -3,8 +3,8 @@
 
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { app } from "./server.js";
-import { mongoose, models } from "./db/index.js";
+import { app } from "../server/server.js";
+import { mongoose, models } from "../server/db/index.js";
 
 const { Product, ShippingRate, User, Order, NewsletterSubscriber, Cart } = models;
 const URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/blitzcrank_test_checkout";

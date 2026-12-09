@@ -1,6 +1,5 @@
 import { models } from "../db/index.js";
 import { fail, isObjectId, str } from "./input.js";
-import { IMAGE_TYPES } from "../db/models/Media.js";
 
 const { Media, Product } = models;
 

@@ -1,5 +1,5 @@
 // Shapes MongoDB documents into the structure js/store.js expects.
-// shortcut: galleries, look text and numeric variant ids come from js/catalog.json; add them to the Product schema and seed before removing that file.
+// shortcut: galleries, look text and numeric variant ids come from server/data/catalog.json; add them to the Product schema and seed before removing that file.
 
 export function buildCatalog({ products, categories, brands, banners, rates }, fallback, now = new Date()) {
   const oldProduct = new Map(fallback.products.map((p) => [p.slug, p]));

@@ -1,6 +1,6 @@
 import { models } from "../db/index.js";
 import { fail, str, isObjectId } from "./input.js";
-import { CATEGORY_ART } from "../js/art.js";
+import { CATEGORY_ART } from "../../public/js/art.js";
 import { deleteUnreferenced } from "./mediaController.js";
 
 const { Product, Category, Brand } = models;

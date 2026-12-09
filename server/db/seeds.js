@@ -1,5 +1,5 @@
 /**
- * Fills the catalog collections from js/catalog.json.
+ * Fills the catalog collections from server/data/catalog.json.
  *
  *   npm run seed                 an empty database only
  *   npm run seed -- --reset      DELETES products, categories, brands, banners, shipping rates, users, carts and orders first
@@ -7,7 +7,7 @@
  * Requires MONGODB_URI (defaults to mongodb://127.0.0.1:27017/blitzcrank).
  */
 
-import catalog from "../js/catalog.json" with { type: "json" };
+import catalog from "../data/catalog.json" with { type: "json" };
 import { hashPassword } from "./password.js";
 import { connect, disconnect, models, mongoose } from "./index.js";
 
@@ -70,7 +70,7 @@ function productDoc(p, brandIds, categoryIds) {
     stock: p.stock, inStock: p.inStock,
     createdAt: p.createdAt, rating: p.rating, reviewCount: p.reviewCount,
     card: p.card, specs: p.specs,
-    // imageUrl and images stay empty: photos come from js/catalog.json (see db/catalog.js).
+    // imageUrl and images stay empty: photos come from server/data/catalog.json (see db/catalog.js).
   };
 }
 

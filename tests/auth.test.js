@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashPassword, verifyPassword } from "../db/password.js";
-import { parseCookies, newToken, hashToken } from "../middleware/auth.js";
-import { newOrderNumber, quoteOrder } from "../controllers/orderController.js";
+import { hashPassword, verifyPassword } from "../server/db/password.js";
+import { parseCookies, newToken, hashToken } from "../server/middleware/auth.js";
+import { newOrderNumber, quoteOrder } from "../server/controllers/orderController.js";
 
 test("passwords hash and verify, and never in plain text", async () => {
   const stored = await hashPassword("correct horse battery");
