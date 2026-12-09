@@ -263,7 +263,7 @@ function doneView() {
       </dl>
       ${gcashPayHTML(o)}
       ${payNote ? `<p class="muted small">${payNote}</p>` : ""}
-      <p class="muted small">${state.user ? "It is saved under Order history in your account." : "Track an order, at the bottom of every page, finds it again with this number and your email."}</p>
+      <p class="muted small">${state.user ? "It is saved under Order history in your account." : "Find it again any time under Track an order, at the top and bottom of every page."}</p>
       <button class="btn btn-gold btn-block" type="button" data-cart="track">Track this order</button>
       <button class="btn btn-ghost btn-block" type="button" data-close>Continue shopping</button>
     </div>`;

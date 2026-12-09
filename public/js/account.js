@@ -205,7 +205,7 @@ function timelineHTML(o) {
 // How the payment stands, in the shopper's words: cash on delivery is not "unpaid", it is paid at the door.
 function paymentText(o) {
   const provider = o.payments[0]?.provider;
-  if (o.paymentStatus === "unpaid") return provider === "cod" ? "pay the rider on delivery" : "waiting for payment";
+  if (o.paymentStatus === "unpaid") return provider === "cod" ? "pay when it arrives" : "waiting for payment";
   return o.paymentStatus.replace(/_/g, " ");
 }
 
