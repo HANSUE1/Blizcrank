@@ -41,9 +41,11 @@ export function renderInto(root, html) {
 
 let toastTimer = null;
 let undoAction = null;
+let toastEl = null; // kept here: a dialog that redraws itself can drop the toast from the page
+const getToast = () => (toastEl ??= document.getElementById("toast"));
 
 function hideToast() {
-  const toast = document.getElementById("toast");
+  const toast = getToast();
   clearTimeout(toastTimer);
   toast.classList.remove("is-visible");
   toastTimer = setTimeout(() => { if (toast.hidePopover && toast.matches(":popover-open")) toast.hidePopover(); }, 260);
@@ -51,7 +53,10 @@ function hideToast() {
 
 // undo: runs if the shopper taps "Undo"; the toast then stays longer, so there is time to reach it.
 export function showToast(html, undo = null) {
-  const toast = document.getElementById("toast");
+  const toast = getToast();
+  // An open modal dialog makes the rest of the page unclickable, so the toast's buttons must live inside it.
+  const host = [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+  if (toast.parentNode !== host) host.append(toast);
   if (!toast.dataset.ready) {
     toast.dataset.ready = "1";
     toast.addEventListener("click", (e) => {
