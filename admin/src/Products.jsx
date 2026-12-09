@@ -13,7 +13,7 @@ function Thumb({ photo }) {
 }
 
 function StockCell({ stock }) {
-  if (stock === 0) return <span className="pill bad">Sold out</span>;
+  if (stock === 0) return <span className="pill bad">Out of stock</span>;
   return <>{stock <= LOW && <span className="pill warn" style={{ marginRight: 8 }}>Low</span>}{stock}</>;
 }
 
@@ -72,7 +72,7 @@ export default function Products({ catalog, onCatalogChange }) {
           <h1>Products</h1>
           <p className="sub">
             {!products ? "Loading products…" : <>{all.length} on the shelf. {soldOut || low
-              ? <strong>{[soldOut && `${soldOut} sold out`, low && `${low} running low`].filter(Boolean).join(", ")}.</strong>
+              ? <strong>{[soldOut && `${soldOut} out of stock`, low && `${low} running low`].filter(Boolean).join(", ")}.</strong>
               : "Everything is in stock."}</>}
           </p>
         </div>

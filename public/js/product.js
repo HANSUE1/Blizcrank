@@ -14,7 +14,7 @@ let qty = 1;
 let shot = 0;
 
 function stockText(v) {
-  if (!v.inStock) return '<span class="stock is-out">Sold out</span>';
+  if (!v.inStock) return '<span class="stock is-out">Out of stock</span>';
   if (current.isPreorder) {
     const when = current.releaseDate ? `ships ${fmtDate(current.releaseDate)}` : "release date to be announced";
     return `<span class="stock is-pre">Pre-order · ${when}</span>`;
@@ -81,7 +81,7 @@ function render() {
       <legend class="field-label">Option: <strong>${esc(v.name)}</strong></legend>
       <div class="chips">${p.variants.map((x) =>
         `<button type="button" class="chip${x.id === v.id ? " is-active" : ""}${x.inStock ? "" : " is-out"}" data-variant="${x.id}"
-           aria-pressed="${x.id === v.id}">${x.swatch ? `<span class="swatch" style="background:${esc(x.swatch)}"></span>` : ""}${esc(x.name)}${x.inStock ? "" : " · sold out"}</button>`).join("")}</div>
+           aria-pressed="${x.id === v.id}">${x.swatch ? `<span class="swatch" style="background:${esc(x.swatch)}"></span>` : ""}${esc(x.name)}${x.inStock ? "" : " · out of stock"}</button>`).join("")}</div>
     </fieldset>` : "";
 
   const specs = p.specs.length ? `
@@ -114,7 +114,7 @@ function render() {
             <button type="button" data-qty="1" aria-label="Increase quantity" ${qty >= maxQty ? "disabled" : ""}>+</button>
           </div>
           <button class="btn btn-gold" type="button" data-pd="add" ${v.inStock ? "" : "disabled"}>
-            ${v.inStock ? (p.isPreorder ? "Pre-order now" : "Add to cart") : "Sold out"}</button>
+            ${v.inStock ? (p.isPreorder ? "Pre-order now" : "Add to cart") : "Out of stock"}</button>
           <button class="icon-btn wish-big${wished ? " is-wished" : ""}" type="button" data-pd="wish"
             aria-label="${wished ? "Remove from" : "Add to"} wishlist" aria-pressed="${wished}">
             ${HEART_ICON}</button>

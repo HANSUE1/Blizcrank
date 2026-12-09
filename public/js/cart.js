@@ -55,7 +55,7 @@ function summaryHTML(c) {
 function lineIssue(i) {
   if (!i.available) return "No longer available, please remove";
   if (i.inStock) return "";
-  return i.stock > 0 ? `Only ${i.stock} left, lower the quantity` : "Sold out, please remove";
+  return i.stock > 0 ? `Only ${i.stock} left, lower the quantity` : "Out of stock, please remove";
 }
 
 function lineHTML(i) {

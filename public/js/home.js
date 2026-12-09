@@ -52,7 +52,7 @@ const photoOf = (p) => (p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="${esc(p
 
 function stockLine(p) {
   if (p.isPreorder) return "Pre-order, ships on release";
-  if (!p.inStock) return "Sold out for now";
+  if (!p.inStock) return "Out of stock for now";
   if (p.stock <= 3) return `Only ${p.stock} left in stock`;
   return `${p.stock} in stock, ships in 1 to 3 days in Metro Manila`;
 }

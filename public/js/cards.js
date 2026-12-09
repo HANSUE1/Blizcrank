@@ -28,7 +28,7 @@ function priceHTML(p) {
 
 // The card's main button: add straight to cart, or open options / show sold out.
 function actionButton(p) {
-  if (!p.inStock) return `<button class="add-to-cart is-sold-out" type="button" disabled><span>Sold out</span></button>`;
+  if (!p.inStock) return `<button class="add-to-cart is-sold-out" type="button" disabled><span>Out of stock</span></button>`;
   if (p.variantCount > 1) {
     return `<button class="add-to-cart" type="button" data-action="open"><span>Choose options</span></button>`;
   }
