@@ -338,6 +338,7 @@ dlg.addEventListener("submit", async (e) => {
   try {
     if (id === "login-form" || id === "register-form") {
       const user = await api(id === "login-form" ? "auth/login" : "auth/register", { method: "POST", body: fields });
+      if (user.role === "admin") return location.assign("/admin/"); // admins work in the admin panel, not the store
       setUser(user);
       mode = "login";
       renderAccount();
