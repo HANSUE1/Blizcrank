@@ -7,7 +7,7 @@ Accounts, orders and the catalog live in MongoDB. Each signed-in account has its
 
 ## Run it
 
-1. Create `.env` in the folder **above** this one, so no static file server can expose it:
+1. Create `.env` in the folder **above** this one, so no static file server can expose it. Without it the app uses a local MongoDB at `mongodb://127.0.0.1:27017/blitzcrank`.
 
    ```
    MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/blitzcrank
