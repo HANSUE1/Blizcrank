@@ -13,6 +13,16 @@ Accounts, orders and the catalog live in MongoDB. Each signed-in account has its
    MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/blitzcrank
    ```
 
+   Optional, to email the shopper an order confirmation at checkout. Without `SMTP_HOST` no email is sent and the server logs a warning.
+
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=you@gmail.com
+   SMTP_PASS=<app password>
+   MAIL_FROM="Blitzcrank <you@gmail.com>"
+   ```
+
 2. Install and start:
 
    ```bash

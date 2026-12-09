@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { models } from "../db/index.js";
 import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
+import { sendOrderConfirmation } from "../mail.js";
 
 const { Product, Order, ShippingRate } = models;
 // The allowed values come from the Order model, so the checks here and the schema never disagree.
@@ -174,6 +175,7 @@ export async function createOrder(req, res) {
       throw err;
     }
   }
+  sendOrderConfirmation(order); // not awaited: the shopper does not wait on the mail server
   res.status(201).json(order);
 }
 
