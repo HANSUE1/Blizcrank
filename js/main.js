@@ -1,6 +1,6 @@
 // Entry point: loads data, renders the page and wires up shared interactions.
 
-import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto } from "./util.js";
+import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto, replay } from "./util.js";
 import { state, on, loadCatalog, loadSession, loadSaved, refreshCart, refreshSession, addToCart, toggleWish, wishCount } from "./store.js";
 import { cardHTML, renderRail, railProducts, renderCatalog, syncHearts, catalog } from "./cards.js";
 import { renderNav, renderFilterChips, renderSpecimen, renderCategoryTiles, renderWhy, renderBrands, setupNewsletter } from "./home.js";
@@ -10,7 +10,13 @@ import { openAccount, openOrderLookup, openShippingInfo } from "./account.js";
 
 const wishDrawer = document.getElementById("wishlist-drawer");
 const searchInput = document.getElementById("search-input");
+const searchClear = document.getElementById("search-clear");
 setupDialog(wishDrawer);
+
+// Product photos fade in once loaded instead of popping in (the CSS hides them until then, motion allowed).
+for (const type of ["load", "error"]) {
+  document.addEventListener(type, (e) => { if (e.target.tagName === "IMG") e.target.classList.add("is-loaded"); }, true);
+}
 
 // ---- browsing ------------------------------------------------------------------
 
@@ -18,6 +24,7 @@ function browse({ filter = "all", query = "" } = {}) {
   catalog.filter = filter;
   catalog.query = query;
   searchInput.value = query;
+  syncSearchClear();
   renderCatalog();
 }
 
@@ -64,7 +71,8 @@ document.addEventListener("click", (e) => {
 
   if (action === "wish") {
     const added = toggleWish(p.slug);
-    showToast(added ? `Saved: ${esc(p.name)}` : "Removed from wishlist");
+    if (added) replay(btn, "is-popped");
+    showToast(added ? `Saved: ${esc(p.name)}` : "Removed from wishlist", added ? null : () => toggleWish(p.slug));
     return;
   }
 
@@ -101,9 +109,13 @@ function updateAccountButton() {
 }
 on("user", updateAccountButton);
 
+let countersReady = false; // no bump for what was already saved when the page loads
+
 function setCounter(id, name, n) {
   const badge = document.getElementById(`${id}-count`);
+  const grew = n > Number(badge.textContent);
   badge.textContent = n;
+  if (grew && countersReady) replay(badge, "is-bumped");
   badge.hidden = n === 0;
   document.getElementById(`${id}-btn`).setAttribute("aria-label", `${name}, ${n} item${n === 1 ? "" : "s"}`);
 }
@@ -144,9 +156,27 @@ document.getElementById("sort").addEventListener("change", (e) => {
   renderCatalog();
 });
 
+function syncSearchClear() { searchClear.hidden = !searchInput.value; }
+
 searchInput.addEventListener("input", () => {
   catalog.query = searchInput.value;
+  syncSearchClear();
   renderCatalog();
+});
+// Clears the words only; a chosen category stays.
+searchClear.addEventListener("click", () => {
+  searchInput.value = "";
+  catalog.query = "";
+  syncSearchClear();
+  renderCatalog();
+  searchInput.focus();
+});
+// "/" jumps to search from anywhere on the page, unless the shopper is typing or a dialog is open.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  e.preventDefault();
+  searchInput.focus();
 });
 document.getElementById("search-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -177,6 +207,7 @@ on("wishlist", () => {
 
 function showOffline() {
   document.getElementById("catalog-sub").textContent = "";
+  document.getElementById("product-grid").innerHTML = "";
   document.querySelectorAll("[data-rail], #shop-categories, #hero, .why, .brands, .sort, #clear-filters").forEach((el) => (el.hidden = true));
   const empty = document.getElementById("empty-state");
   empty.querySelector(".empty-title").textContent = "Store is offline";
@@ -184,9 +215,14 @@ function showOffline() {
   empty.hidden = false;
 }
 
+// Grey stand-ins for the cards while the catalog loads.
+const SKELETON = '<div class="card is-skeleton" aria-hidden="true"><div class="card-media"></div><div class="card-body"><span></span><span></span><span></span></div></div>';
+
 async function init() {
   setupNewsletter();
   document.getElementById("year").textContent = new Date().getFullYear();
+  document.getElementById("product-grid").innerHTML = SKELETON.repeat(8);
+  document.querySelectorAll("[data-rail] .rail").forEach((rail) => (rail.innerHTML = SKELETON.repeat(4)));
 
   try {
     await Promise.all([loadCatalog(), loadSession()]);
@@ -205,6 +241,7 @@ async function init() {
   renderProducts();
   renderWhy(); // after the hero specimen, so it picks a different photo
   on("catalog", renderProducts); // stock and prices change after an order
+  countersReady = true;
   revealOnScroll();
   // Deep links like /#product=sony-ps5-pro or /#category=gpus
   if (location.hash) followLink(location.hash);

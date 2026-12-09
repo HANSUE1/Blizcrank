@@ -1,7 +1,7 @@
 // Homepage sections: category nav + mega menus, the hero specimen, category list, why-us tiles,
 // brand card, newsletter.
 
-import { esc, money } from "./util.js";
+import { esc, money, busyLabel } from "./util.js";
 import { state, api } from "./store.js";
 import { fieldClass } from "./cards.js";
 
@@ -48,7 +48,7 @@ export function renderFilterChips() {
 let specimens = [];
 let shown = 0;
 
-const photoOf = (p) => (p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="${esc(p.images[0]?.alt || p.name)}" />` : "");
+const photoOf = (p) => (p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="${esc(p.images[0]?.alt || p.name)}" draggable="false" />` : "");
 
 function stockLine(p) {
   if (p.isPreorder) return "Pre-order, ships on release";
@@ -88,13 +88,43 @@ export function renderSpecimen() {
   drawSpecimen();
 }
 
-document.querySelector(".specimen-controls").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-specimen]");
-  if (!b || !specimens.length) return;
-  const dir = Number(b.dataset.specimen);
+// Steps to the next (1) or previous (-1) product. Focus inside the specimen moves to the new one, so arrow keys keep working.
+function step(dir) {
+  if (specimens.length < 2) return;
+  const el = document.getElementById("specimen");
+  const hadFocus = el.contains(document.activeElement);
   shown = (shown + dir + specimens.length) % specimens.length;
   drawSpecimen(dir);
+  if (hadFocus) el.querySelector(".specimen-photo")?.focus();
+}
+
+document.querySelector(".specimen-controls").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-specimen]");
+  if (b) step(Number(b.dataset.specimen));
 });
+
+document.querySelector(".hero-stage").addEventListener("keydown", (e) => {
+  const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (dir) { e.preventDefault(); step(dir); }
+});
+
+// Swipe the specimen sideways to step. A swipe is not a tap, so it never opens the product.
+{
+  const el = document.getElementById("specimen");
+  let startX = null;
+  let swiped = false;
+  el.addEventListener("pointerdown", (e) => { startX = e.clientX; swiped = false; });
+  el.addEventListener("pointercancel", () => { startX = null; });
+  el.addEventListener("pointerup", (e) => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    startX = null;
+    if (Math.abs(dx) < 50) return;
+    swiped = true;
+    step(dx < 0 ? 1 : -1);
+  });
+  el.addEventListener("click", (e) => { if (swiped) { swiped = false; e.preventDefault(); e.stopPropagation(); } }, true);
+}
 
 // ---- category list: one real product as each bullet ------------------------------
 
@@ -157,7 +187,9 @@ export function setupNewsletter() {
     e.preventDefault();
     const button = form.querySelector("button");
     const error = form.querySelector(".form-error");
+    if (button.disabled) return;
     button.disabled = true;
+    const restore = busyLabel(button, "Subscribing…");
     try {
       await api("newsletter", { method: "POST", body: { email: form.elements.email.value } });
       form.innerHTML = '<p class="newsletter-done" role="status">You\'re on the list. Watch your inbox for drops and deals.</p>';
@@ -165,6 +197,7 @@ export function setupNewsletter() {
       error.textContent = err.message;
       error.hidden = false;
       button.disabled = false;
+      restore();
     }
   });
 }

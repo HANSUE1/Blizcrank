@@ -1,6 +1,6 @@
 // Product quick view: gallery art, variant picker, stock, quantity, specs.
 
-import { esc, money, fmtDate, starsHTML, showToast, openDialog, setupDialog, closeIcon, renderInto } from "./util.js";
+import { esc, money, fmtDate, starsHTML, showToast, openDialog, setupDialog, closeIcon, renderInto, replay } from "./util.js";
 import { state, on, addToCart, toggleWish, MAX_QTY } from "./store.js";
 import { HEART_ICON } from "./art.js";
 import { mediaHTML } from "./cards.js";
@@ -178,8 +178,10 @@ dlg.addEventListener("click", (e) => {
       showToast(`Added ${qty} × ${esc(current.name)} <button class="toast-link" type="button" data-link="#cart">View cart</button>`);
     } catch (err) { showToast(esc(err.message)); }
   } else if (act === "wish") {
-    const added = toggleWish(current.slug);
-    showToast(added ? "Saved to wishlist" : "Removed from wishlist");
+    const slug = current.slug;
+    const added = toggleWish(slug); // redraws the dialog, so find the heart again
+    if (added) replay(dlg.querySelector('[data-pd="wish"]'), "is-popped");
+    showToast(added ? "Saved to wishlist" : "Removed from wishlist", added ? null : () => toggleWish(slug));
   }
 });
 

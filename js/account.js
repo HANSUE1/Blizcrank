@@ -1,7 +1,7 @@
 // Account dialog: sign in / register, profile, password, addresses, order history.
 // Order lookup works for guests too — orders live on the server.
 
-import { esc, money, fmtDate, openDialog, setupDialog, dialogHead } from "./util.js";
+import { esc, money, fmtDate, openDialog, setupDialog, dialogHead, busyLabel } from "./util.js";
 import { state, setUser, logout, api, refreshSession, on } from "./store.js";
 import { paymentLabel } from "./cart.js";
 
@@ -15,6 +15,15 @@ const STATUS_LABEL = {
   delivered: "Delivered", cancelled: "Cancelled", refunded: "Refunded",
 };
 const statusLabel = (o) => STATUS_LABEL[o.status] || esc(o.status);
+
+// A password input with a Show/Hide button inside it. label may hold markup.
+const passwordField = (label, name, autocomplete) => `
+      <label class="field"><span>${label}</span><span class="pw-wrap">
+        <input type="password" name="${name}" required minlength="8" maxlength="200" autocomplete="${autocomplete}" />
+        <button class="pw-toggle" type="button" data-act="pw" aria-label="Show password" aria-pressed="false">Show</button></span></label>`;
+
+// Puts the cursor in a dialog's first form field, so the shopper can type at once.
+const focusFirstField = (root) => root.querySelector("form input:not([type=hidden])")?.focus();
 
 const nameOf = (u) => [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email;
 
@@ -40,7 +49,7 @@ function guestView() {
   const form = mode === "login" ? `
     <form id="login-form" class="acct-section">
       <label class="field"><span>Email</span><input type="email" name="email" required maxlength="254" autocomplete="email" /></label>
-      <label class="field"><span>Password</span><input type="password" name="password" required minlength="8" maxlength="200" autocomplete="current-password" /></label>
+      ${passwordField("Password", "password", "current-password")}
       <p class="form-error" role="alert" hidden></p>
       <button class="btn btn-gold btn-block" type="submit">Sign in</button>
     </form>
@@ -51,7 +60,7 @@ function guestView() {
         <label class="field"><span>Last name</span><input name="lastName" maxlength="100" autocomplete="family-name" /></label>
       </div>
       <label class="field"><span>Email</span><input type="email" name="email" required maxlength="254" autocomplete="email" /></label>
-      <label class="field"><span>Password <span class="muted">(at least 8 characters)</span></span><input type="password" name="password" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+      ${passwordField('Password <span class="muted">(at least 8 characters)</span>', "password", "new-password")}
       <p class="form-error" role="alert" hidden></p>
       <button class="btn btn-gold btn-block" type="submit">Create account</button>
     </form>
@@ -97,8 +106,8 @@ function userView(user) {
     <section class="acct-section">
       <h3 class="pd-h">Password</h3>
       <form id="password-form" class="field-row-2">
-        <label class="field"><span>Current password</span><input type="password" name="currentPassword" required minlength="8" maxlength="200" autocomplete="current-password" /></label>
-        <label class="field"><span>New password</span><input type="password" name="newPassword" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+        ${passwordField("Current password", "currentPassword", "current-password")}
+        ${passwordField("New password", "newPassword", "new-password")}
         <button class="btn btn-ghost" type="submit">Change password</button>
       </form>
       <p class="form-ok" role="status" hidden></p>
@@ -160,7 +169,9 @@ export async function openAccount() {
   dlg.innerHTML = dialogHead("Account") + '<p class="muted small center">Checking your session…</p>';
   openDialog(dlg);
   await refreshSession();
-  if (dlg.open) renderAccount();
+  if (!dlg.open) return;
+  renderAccount();
+  if (!state.user) focusFirstField(dlg);
 }
 
 async function loadMyOrders() {
@@ -255,7 +266,14 @@ dlg.addEventListener("click", (e) => {
     return;
   }
   const act = btn.dataset.act;
-  if (act === "mode") { mode = mode === "login" ? "register" : "login"; renderAccount(); }
+  if (act === "mode") { mode = mode === "login" ? "register" : "login"; renderAccount(); focusFirstField(dlg); }
+  if (act === "pw") {
+    const input = btn.parentElement.querySelector("input");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "Hide" : "Show";
+    btn.setAttribute("aria-pressed", String(show));
+  }
   if (act === "lookup") openOrderLookup();
   if (act === "signout") busy(btn, () => { myOrders = []; editingAddress = null; return logout().then(renderAccount); });
   if (act === "addr-cancel") { editingAddress = null; renderAccount(); }
@@ -298,6 +316,7 @@ dlg.addEventListener("submit", async (e) => {
   const submit = form.querySelector('[type="submit"]');
   if (submit?.disabled) return; // a second click or Enter while the first request runs
   if (submit) submit.disabled = true;
+  const restore = busyLabel(submit, BUSY[id]);
 
   try {
     if (id === "login-form" || id === "register-form") {
@@ -324,9 +343,15 @@ dlg.addEventListener("submit", async (e) => {
   } catch (err) {
     formMessage(form, err.message);
   } finally {
+    restore();
     if (submit) submit.disabled = false;
   }
 });
+
+const BUSY = {
+  "login-form": "Signing in…", "register-form": "Creating account…", "profile-form": "Saving…",
+  "password-form": "Changing password…", "address-form": "Saving address…",
+};
 
 // ---- guest order lookup -------------------------------------------------------
 
@@ -339,6 +364,7 @@ export function openOrderLookup() {
       <button class="btn btn-gold btn-block" type="submit">Track order</button>
     </form>`;
   openDialog(info);
+  focusFirstField(info);
 }
 
 info.addEventListener("submit", async (e) => {
@@ -349,6 +375,7 @@ info.addEventListener("submit", async (e) => {
   const submit = e.target.querySelector('[type="submit"]');
   if (submit.disabled) return;
   submit.disabled = true;
+  const restore = busyLabel(submit, "Looking up order…");
   try {
     const order = await api(`orders/lookup?orderNumber=${encodeURIComponent(f.orderNumber.trim())}&email=${encodeURIComponent(f.email.trim())}`);
     error.hidden = true;
@@ -357,6 +384,7 @@ info.addEventListener("submit", async (e) => {
     error.textContent = err.message;
     error.hidden = false;
   } finally {
+    restore();
     submit.disabled = false;
   }
 });

@@ -1,7 +1,7 @@
 // Cart drawer: items, shipping estimate, checkout form, confirmation.
 
-import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto } from "./util.js";
-import { state, on, refreshCart, setRegion, setQty, removeItem, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY, LAST_DETAILS_KEY } from "./store.js";
+import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto, busyLabel } from "./util.js";
+import { state, on, refreshCart, setRegion, setQty, removeItem, addToCart, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY, LAST_DETAILS_KEY } from "./store.js";
 import { art, CART_ICON } from "./art.js";
 
 const dlg = document.getElementById("cart-drawer");
@@ -38,6 +38,9 @@ function summaryHTML(c) {
   const shipText = c.shippingCents === null ? '<span class="muted">Select region</span>'
     : c.shippingCents === 0 ? '<span class="free">Free</span>' : money(c.shippingCents);
   const gap = ship?.freeOverCents && c.shippingCents > 0 ? ship.freeOverCents - c.subtotalCents : 0;
+  // How close the cart is to free shipping, as a bar; the sentence beside it says the same in words.
+  const pct = ship?.freeOverCents && c.items.length ? Math.min(100, Math.floor((c.subtotalCents / ship.freeOverCents) * 100)) : null;
+  const meter = pct === null ? "" : `<div class="ship-meter" role="progressbar" aria-label="Progress to free shipping" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>`;
   return `
     <dl class="summary">
       <div><dt>Subtotal</dt><dd>${money(c.subtotalCents)}</dd></div>
@@ -45,7 +48,7 @@ function summaryHTML(c) {
       <div class="total"><dt>Total</dt><dd>${money(c.totalCents)}</dd></div>
     </dl>
     <p class="muted small vat-note">Includes ${money(c.taxCents)} VAT</p>
-    ${gap > 0 ? `<p class="ship-hint">Add ${money(gap)} more for free shipping to ${esc(ship.region)}</p>` : ""}`;
+    ${!meter ? "" : `<div class="ship-hint"><p>${gap > 0 ? `Add ${money(gap)} more for free shipping to ${esc(ship.region)}` : `Free shipping to ${esc(ship.region)} unlocked`}</p>${meter}</div>`}`;
 }
 
 function lineIssue(i) {
@@ -283,8 +286,12 @@ dlg.addEventListener("click", (e) => {
   if (!item && ["inc", "dec", "remove"].includes(act)) return render(); // clicked a line that already changed
   try {
     if (act === "inc") setQty(item.variantId, item.quantity + 1);
+    else if (act === "remove" || (act === "dec" && item.quantity === 1)) {
+      removeItem(item.variantId);
+      const undo = () => { try { addToCart(item.variantId, item.quantity); } catch (err) { showToast(esc(err.message)); } };
+      showToast(`Removed ${esc(item.productName)}`, item.available ? undo : null);
+    }
     else if (act === "dec") setQty(item.variantId, item.quantity - 1);
-    else if (act === "remove") removeItem(item.variantId);
     else if (act === "checkout") {
       // The form starts on the saved address, so the shipping fee and total must use its region too.
       const region = defaultAddress()?.region;
@@ -319,6 +326,8 @@ dlg.addEventListener("submit", async (e) => {
   const form = e.target;
   const submit = form.querySelector('[type="submit"]');
   const fields = Object.fromEntries(new FormData(form));
+  if (submit.disabled) return; // a second Enter while the order is being placed
+  let restore = () => {};
   try {
     setRegion(fields.region); // also re-reads the cart, which another tab may have changed
     if (!state.cart.items.length || hasProblems(state.cart)) {
@@ -327,6 +336,7 @@ dlg.addEventListener("submit", async (e) => {
       return;
     }
     submit.disabled = true;
+    restore = busyLabel(submit, "Placing order…");
     const payload = buildPayload(fields);
     placedOrder = await placeOrder(payload);
     // Remember the contact details for the next order, and file the address away
@@ -343,6 +353,7 @@ dlg.addEventListener("submit", async (e) => {
     showToast(esc(err.message));
     if (err.status === 409) loadCatalog().catch(() => {}); // sold out meanwhile: show the real stock on the next submit
   } finally {
+    restore();
     submit.disabled = false;
   }
 });

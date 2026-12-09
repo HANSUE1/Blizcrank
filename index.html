@@ -23,7 +23,10 @@
       </a>
 
       <form class="search" id="search-form" role="search">
-        <input type="search" id="search-input" placeholder="Search laptops, graphics cards, consoles" autocomplete="off" aria-label="Search products" />
+        <input type="search" id="search-input" placeholder="Search laptops, graphics cards, consoles" autocomplete="off" aria-label="Search products" aria-keyshortcuts="/" />
+        <button class="search-clear" id="search-clear" type="button" aria-label="Clear search" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+        </button>
         <button type="submit" aria-label="Search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.8-3.8"/></svg>
         </button>
@@ -64,9 +67,9 @@
       <div class="hero-stage" aria-live="polite">
         <div class="specimen" id="specimen"></div>
         <div class="specimen-controls" hidden>
-          <button class="icon-btn" type="button" data-specimen="-1" aria-label="Previous product">
+          <button class="icon-btn" type="button" data-specimen="-1" aria-label="Previous product" aria-keyshortcuts="ArrowLeft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-          <button class="icon-btn" type="button" data-specimen="1" aria-label="Next product">
+          <button class="icon-btn" type="button" data-specimen="1" aria-label="Next product" aria-keyshortcuts="ArrowRight">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
       </div>
@@ -206,6 +209,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
 
-  <script type="module" src="js/main.js?v=4"></script>
+  <script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>
