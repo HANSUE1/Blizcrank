@@ -14,7 +14,10 @@ export default function Login({ onLogin }) {
     setError("");
     try {
       const user = await request("/api/auth/login", "POST", { email, password });
-      if (user.role !== "admin") throw new Error("That account is not an admin.");
+      if (user.role !== "admin") {
+        await request("/api/auth/logout", "POST").catch(() => {}); // the login started a session; do not leave a customer signed in
+        throw new Error("That account is not an admin.");
+      }
       onLogin(user);
     } catch (err) {
       setError(err.message);

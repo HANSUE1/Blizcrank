@@ -2,7 +2,7 @@
 
 A storefront for gaming laptops, PC components, peripherals and consoles. Built on the
 MERN stack: MongoDB Atlas, an Express API, a React admin page and Node.js. The storefront is plain
-JavaScript and reads the catalog from the API; product photos and look text come from `js/catalog.json`.
+JavaScript and reads the catalog from the API; product photos and look text come from `server/data/catalog.json`.
 Accounts, orders and the catalog live in MongoDB. Each signed-in account has its own cart and wishlist, saved on the server (`GET /api/auth/me/saved`, `PUT /api/auth/me/cart`, `PUT /api/auth/me/wishlist`); a guest's stay in `localStorage` and move into the account at sign-in.
 
 ## Run it
@@ -46,25 +46,30 @@ loads its catalog from `/api/catalog`.
 ## Project layout
 
 ```
-index.html            the storefront page
-styles.css            all styles
-js/main.js            entry point: loads catalog, wires links, search, filters, header counters
-js/store.js           shared state (products, cart, wishlist, session) + client-side actions
-server.js             Express app: public files, admin page, API routes, error handling
-routes/               Express routers: /api/catalog, /api/products, /api/auth, /api/orders, /api/users
-controllers/          read and write MongoDB through the models
-middleware/           session cookies + requireAuth / requireAdmin guards
-admin/                React admin page (built with Vite into admin/dist)
-db/catalog.js         shapes MongoDB documents for the storefront
-db/seeds.js           fills an empty database from js/catalog.json
-js/catalog.json       photos, look text and variant ids (other fields come from MongoDB)
-js/home.js            nav + mega menus, hero carousel, category tiles, brands, newsletter
-js/cards.js           product cards, rails, catalog grid filtering/sorting
-js/product.js         product quick view (variants, stock, specs)
-js/cart.js            cart drawer, shipping estimate, checkout (order stored on the server)
-js/account.js         sign in/register, profile, addresses, order history and tracking
-js/art.js, util.js    product line art and icons; formatting/dialog helpers
-*.test.js             tests for the server, the storefront logic and the auth/order helpers
+public/                 the storefront, served as-is (nothing else is public)
+  index.html            the page
+  styles.css            all styles
+  images/               product photos
+  js/main.js            entry point: loads catalog, wires links, search, filters, header counters
+  js/store.js           shared state (products, cart, wishlist, session) + client-side actions
+  js/home.js            nav + mega menus, hero specimen, category list, brands, newsletter
+  js/cards.js           product cards, rails, catalog grid filtering/sorting
+  js/product.js         product quick view (variants, stock, specs)
+  js/cart.js            cart drawer, shipping estimate, checkout (order stored on the server)
+  js/account.js         sign in/register, profile, addresses, order history and tracking
+  js/art.js, util.js    product line art and icons (art.js is shared with the server); formatting/dialog helpers
+
+server/                 the Express API (never served to browsers)
+  server.js             app: storefront files, admin page, API routes, error handling; starts the server
+  routes/               routers: /api/catalog, /api/products, /api/auth, /api/orders, /api/users, /media
+  controllers/          read and write MongoDB through the models
+  middleware/           session cookies + requireAuth / requireAdmin guards
+  db/                   connection, models, password hashing, catalog shaping, seed script
+  data/catalog.json     seed data, plus photos, look text and variant ids the database does not hold yet
+
+admin/                  React admin page (src/, built with Vite into admin/dist)
+tests/                  server, storefront and auth/order tests (`npm test`)
+SCHEMA.md               the MongoDB collections
 ```
 
 ## What works

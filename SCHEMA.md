@@ -2,7 +2,7 @@
 
 This document describes the MongoDB schema for the Blitzcrank gaming gear storefront. It is **database structure only** — tables/collections, relationships, data types, indexes and validation. No frontend or backend connections are established here.
 
-The implementation lives under `db/` and uses **Mongoose** (Node.js ODM for MongoDB). Every collection is a separate model file in `db/models/`, wired together in `db/index.js`. Seed data derived from `js/catalog.json` lives in `db/seeds.js`.
+The implementation lives under `server/db/` and uses **Mongoose** (Node.js ODM for MongoDB). Every collection is a separate model file in `server/db/models/`, wired together in `server/db/index.js`. The seed script `server/db/seeds.js` reads `server/data/catalog.json`.
 
 ---
 
@@ -434,7 +434,7 @@ Denormalization used for read performance: `brandName`, `categorySlug`, `topCate
 ## Files
 
 ```
-db/
+server/db/
   index.js          Mongoose connection + model registry
   models/
     User.js
@@ -447,7 +447,11 @@ db/
     Cart.js
     Order.js
     NewsletterSubscriber.js
-  seeds.js          Seed data derived from js/catalog.json
+    Session.js
+    Media.js
+  password.js       scrypt password hashing
+  catalog.js        shapes documents for the storefront's /api/catalog
+  seeds.js          Seed script, reads server/data/catalog.json
 SCHEMA.md           This document
 ```
 
