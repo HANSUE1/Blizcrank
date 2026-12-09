@@ -41,8 +41,8 @@ test("only storefront files are public; admin APIs need a session", async () => 
     assert.equal(await status(port, "/api/products", { method: "POST", headers: json }), 401);
     assert.equal(await status(port, "/api/users"), 401);
     assert.equal(await status(port, "/api/orders/000000000000000000000000", { method: "PATCH", headers: json }), 401);
-    // Guests can start a checkout, but an empty cart is rejected.
-    assert.equal(await status(port, "/api/orders", { method: "POST", headers: json }), 400);
+    // Checkout needs an account.
+    assert.equal(await status(port, "/api/orders", { method: "POST", headers: json }), 401);
   } finally {
     server.close();
     if (db) await mongoose.disconnect();

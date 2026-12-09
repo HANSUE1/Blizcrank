@@ -44,8 +44,6 @@ export async function api(path, { method = "GET", body } = {}) {
 
 const PREFS_KEY = "blitzcrank-state";
 const CART_KEY = "blitzcrank-cart";
-// A guest's last checkout details. Cleared on sign-in, so the next person on this browser never sees them.
-export const LAST_DETAILS_KEY = "blitzcrank-last-details";
 
 export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -279,7 +277,6 @@ export async function loadSaved() {
       await Promise.all(puts); // the guest copy is removed only once the account holds it
       writeStored(CART_KEY, []);
       writePrefs({ wished: {} });
-      localStorage.removeItem(LAST_DETAILS_KEY);
     } catch (err) {
       syncFailed(new Error(`Couldn't load your saved cart and wishlist: ${err.message}`));
     }

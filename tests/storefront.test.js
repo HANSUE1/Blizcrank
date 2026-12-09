@@ -1,6 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { state, addToCart, setQty, refreshCart, setRegion, loadCatalog, loadSaved, setUser, toggleWish, refreshSession, LAST_DETAILS_KEY } from "../public/js/store.js";
+import { state, addToCart, setQty, refreshCart, setRegion, loadCatalog, loadSaved, setUser, toggleWish, refreshSession } from "../public/js/store.js";
 import { fmtDate } from "../public/js/util.js";
 
 const saved = new Map();
@@ -89,10 +89,9 @@ test("signing in moves the guest's cart and wishlist into the account; signing o
   };
   await loadCatalog();
 
-  // A guest fills the cart and wishlist, and checks out once.
+  // A guest fills the cart and wishlist.
   addToCart(1, 2);
   toggleWish("pad");
-  localStorage.setItem(LAST_DETAILS_KEY, JSON.stringify({ email: "guest@example.com" }));
 
   state.user = { id: "u1" };
   await loadSaved();
@@ -100,7 +99,6 @@ test("signing in moves the guest's cart and wishlist into the account; signing o
   assert.deepEqual(Object.keys(state.wished).sort(), ["old", "pad"]);
   assert.deepEqual(sent.find((r) => r.url === "api/auth/me/cart").body, { items: [{ variantId: "a".repeat(24), quantity: 3 }] });
   assert.deepEqual(JSON.parse(saved.get("blitzcrank-cart")), []); // the browser no longer holds it
-  assert.equal(saved.has(LAST_DETAILS_KEY), false);
 
   // Changes save to the account, not the browser.
   sent.length = 0;

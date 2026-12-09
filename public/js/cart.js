@@ -1,9 +1,9 @@
 // Cart drawer: items, shipping estimate, checkout form, confirmation.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, closeIcon, renderInto, busyLabel } from "./util.js";
-import { state, on, refreshCart, setRegion, setQty, removeItem, addToCart, placeOrder, loadCatalog, setUser, api, readStored, writeStored, MAX_QTY, LAST_DETAILS_KEY } from "./store.js";
+import { state, on, refreshCart, setRegion, setQty, removeItem, addToCart, placeOrder, loadCatalog, setUser, api, MAX_QTY } from "./store.js";
 import { art, CART_ICON } from "./art.js";
-import { showOrder } from "./account.js";
+import { showOrder, openAccount } from "./account.js";
 
 const dlg = document.getElementById("cart-drawer");
 setupDialog(dlg);
@@ -11,9 +11,6 @@ setupDialog(dlg);
 let view = "cart";        // cart | checkout | done
 let placedOrder = null;
 
-// A guest's last order details, so they can fill the form again with one tap.
-// Signed-in shoppers use their saved addresses instead.
-const readLastDetails = () => readStored(LAST_DETAILS_KEY, null);
 const ADDRESS_INPUTS = ["recipientName", "phone", "line1", "barangay", "city", "province", "postalCode"];
 
 const PAYMENT_METHODS = [
@@ -100,21 +97,19 @@ function cartView() {
       <label class="field field-inline"><span>Ship to</span>${regionSelect("cart-region")}</label>
       ${summaryHTML(c)}
       <button class="btn btn-gold btn-block" type="button" data-cart="checkout" ${problems ? "disabled" : ""}>
-        Checkout · ${money(c.totalCents)}</button>
+        ${state.user ? "Checkout" : "Sign in to check out"} · ${money(c.totalCents)}</button>
       ${problems ? '<p class="line-issue center">Fix the items above to continue.</p>' : ""}
     </div>`;
 }
 
 // One-tap fills for the checkout form: saved addresses, the profile's mobile
-// number and the details used on the last order (signed in or not).
+// number.
 function prefillHTML() {
   const chips = [];
   for (const a of state.user?.addresses ?? []) {
     chips.push(`<button type="button" class="chip" data-fill="address:${esc(a._id)}">${esc(a.label || "Home")} · ${esc(a.city || a.line1)}</button>`);
   }
   if (state.user?.phone) chips.push(`<button type="button" class="chip" data-fill="phone">My mobile number</button>`);
-  const last = state.user ? null : readLastDetails();
-  if (last?.address?.line1) chips.push(`<button type="button" class="chip" data-fill="last">My last order details</button>`);
   if (!chips.length) return "";
   return `
       <div class="prefill"><span class="field-label">Prefill</span><div class="chips">${chips.join("")}</div></div>`;
@@ -131,13 +126,11 @@ function applyPrefill(kind) {
   }
   let address = null;
   if (kind.startsWith("address:")) address = state.user?.addresses?.find((a) => a._id === kind.slice("address:".length));
-  if (kind === "last") address = readLastDetails()?.address;
   if (!address) return;
   for (const key of ADDRESS_INPUTS) set(key, address[key]);
-  if (kind === "last") set("email", readLastDetails()?.email);
   if (address.region && state.region !== address.region) setRegion(address.region); // also updates the shipping cost
   set("region", address.region);
-  showToast(kind === "last" ? "Filled with your last order details" : `Filled with “${address.label || "Home"}”`);
+  showToast(`Filled with “${address.label || "Home"}”`);
 }
 
 let checkoutFor = null; // the account the checkout form was filled for
@@ -160,13 +153,8 @@ function checkoutView() {
     </header>
     <form class="checkout" id="checkout-form">
       <h2 class="dlg-title">Checkout</h2>
-      <p class="muted small">${state.user ? `Signed in as <strong>${esc(state.user.email)}</strong>.`
-        : `Checking out as a guest. <button class="link-btn" type="button" data-link="#account">Sign in</button> to use your saved addresses.`}
+      <p class="muted small">Signed in as <strong>${esc(state.user.email)}</strong>.
         Demo store: GCash shows a mock QR, no real payment is processed.</p>
-      <fieldset>
-        <legend class="field-label">Contact</legend>
-        <label class="field"><span>Email (to track your order)</span><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@email.com" value="${esc(state.user?.email || "")}" /></label>
-      </fieldset>
       <fieldset>
         <legend class="field-label">Shipping address</legend>
         ${prefillHTML()}
@@ -184,11 +172,10 @@ function checkoutView() {
           <label class="field"><span>Postal code</span><input name="postalCode" autocomplete="postal-code" required maxlength="12" inputmode="numeric" value="${v("postalCode")}" /></label>
         </div>
         <label class="field"><span>Region (for shipping)</span>${regionSelect("checkout-region")}</label>
-        ${state.user ? `
         <div class="save-address">
           <label class="check-option"><input type="checkbox" name="saveAddress" /> <span>Save this address to my account</span></label>
           <label class="field"><span>Label (optional)</span><input name="addressLabel" maxlength="50" placeholder="Home" /></label>
-        </div>` : ""}
+        </div>
       </fieldset>
       <fieldset>
         <legend class="field-label">Payment</legend>
@@ -263,7 +250,7 @@ function doneView() {
       </dl>
       ${gcashPayHTML(o)}
       ${payNote ? `<p class="muted small">${payNote}</p>` : ""}
-      <p class="muted small">${state.user ? "It is saved under Order history in your account." : "Find it again any time under Track an order, at the top and bottom of every page."}</p>
+      <p class="muted small">It is saved under Order history in your account.</p>
       <button class="btn btn-gold btn-block" type="button" data-cart="track">Track this order</button>
       <button class="btn btn-ghost btn-block" type="button" data-close>Continue shopping</button>
     </div>`;
@@ -304,6 +291,7 @@ dlg.addEventListener("click", (e) => {
     }
     else if (act === "dec") setQty(item.variantId, item.quantity - 1);
     else if (act === "checkout") {
+      if (!state.user) { openAccount(); showToast("Sign in to check out."); return; }
       // The form starts on the saved address, so the shipping fee and total must use its region too.
       const region = defaultAddress()?.region;
       if (region && region !== state.region && state.rates.some((r) => r.region === region)) setRegion(region);
@@ -321,7 +309,6 @@ dlg.addEventListener("change", (e) => {
 function buildPayload(f) {
   return {
     items: state.cart.items.filter((i) => i.available).map(({ oid, quantity }) => ({ variantId: oid, quantity })),
-    email: f.email.trim(),
     region: f.region,
     paymentProvider: f.paymentProvider,
     notes: (f.notes || "").trim(),
@@ -351,10 +338,8 @@ dlg.addEventListener("submit", async (e) => {
     restore = busyLabel(submit, "Placing order…");
     const payload = buildPayload(fields);
     placedOrder = await placeOrder(payload);
-    // Remember the contact details for the next order, and file the address away
-    // when asked. Neither should stop an order that already went through.
-    if (!state.user) writeStored(LAST_DETAILS_KEY, { email: payload.email, address: { ...payload.shippingAddress }, orderNumber: placedOrder.orderNumber });
-    if (state.user && fields.saveAddress) {
+    // File the address away when asked. A failure here should not stop an order that already went through.
+    if (fields.saveAddress) {
       api("auth/me/addresses", { method: "POST", body: { ...payload.shippingAddress, label: fields.addressLabel || "" } })
         .then(setUser)
         .catch((err) => showToast(`Address not saved: ${esc(err.message)}`));
@@ -370,8 +355,12 @@ dlg.addEventListener("submit", async (e) => {
   }
 });
 
-// Signing in (or out) from the checkout redraws the form with that account's details and addresses.
-on("user", () => { if (view === "checkout" && (state.user?.id ?? null) !== checkoutFor) render(); });
+// Switching accounts redraws the form with that account's details; signing out goes back to the cart.
+on("user", () => {
+  if (view === "checkout" && !state.user) show("cart");
+  else if (view === "checkout" && state.user.id !== checkoutFor) render();
+  else if (view === "cart") render(); // the checkout button says "Sign in to check out" when signed out
+});
 
 // Re-render on cart changes, but never wipe a half-filled checkout form.
 on("cart", () => {

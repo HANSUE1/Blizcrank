@@ -131,12 +131,10 @@ async function reserveStock(items) {
 const CLOSED = ["cancelled", "refunded"];
 const IN_WAREHOUSE = ["pending", "paid", "processing"]; // stock reserved, goods not yet sent
 
-// ---- checkout (guests allowed) --------------------------------------------------
+// ---- checkout (signed-in customers only) ----------------------------------------
 
 export async function createOrder(req, res) {
   const requested = readItems(req.body);
-  const email = str(req.body?.email).toLowerCase();
-  if (!EMAIL_RE.test(email)) throw fail(400, "Enter a valid email address.");
   const provider = str(req.body?.paymentProvider, 20);
   if (!PAYMENT_PROVIDERS.includes(provider)) throw fail(400, "Choose a payment method.");
   const shippingAddress = readShippingAddress(req.body);
@@ -153,8 +151,8 @@ export async function createOrder(req, res) {
     try {
       order = await Order.create({
         orderNumber: newOrderNumber(),
-        userId: req.user?._id ?? null,
-        email,
+        userId: req.user._id,
+        email: req.user.email,
         status: "pending",
         paymentStatus: "unpaid",
         items,
@@ -184,15 +182,6 @@ export async function createOrder(req, res) {
 export async function myOrders(req, res) {
   const orders = await Order.find({ userId: req.user._id }).sort({ placedAt: -1 }).lean();
   res.json(orders);
-}
-
-export async function lookupOrder(req, res) {
-  // Forgiving of how it was copied: "bz-7f2a 9c4e", "BZ7F2A9C4E" and "7F2A9C4E" all find BZ-7F2A9C4E.
-  const orderNumber = "BZ-" + str(req.query.orderNumber, 40).toUpperCase().replace(/\s+/g, "").replace(/^BZ-?/, "");
-  const email = str(req.query.email).toLowerCase();
-  const order = await Order.findOne({ orderNumber, email }).lean();
-  if (!order) throw fail(404, "No order matches that order number and email.");
-  res.json(order);
 }
 
 async function findOrder(id) {

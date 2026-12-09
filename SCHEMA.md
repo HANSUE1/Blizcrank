@@ -472,6 +472,6 @@ The seed stops if `products`, `categories`, `brands`, `banners` or `shippingRate
 2. **Embedded vs referenced** — variants/specs/images are embedded in `products` (read together, small cardinality). `reviews` is separate (unbounded growth, moderated independently). Order `payments`/`shipments` and the shipping address are embedded in `orders` so each order is a complete, immutable snapshot.
 3. **Money** — stored as integer centavos of the Philippine peso (PHP) in the `*Cents` fields (e.g. `14999500` = ₱149,995.00), matching the existing frontend code. No floating point for currency.
 4. **SKU uniqueness** — enforced across products via a unique partial index on `variants.sku` and by a pre-save hook for duplicates within one product.
-5. **Guest checkout** — `orders.userId` and `carts.userId` are nullable to support guest purchases (current frontend behavior).
+5. **No guest checkout** — new orders always carry `orders.userId`; it stays nullable only for orders placed before checkout required an account.
 6. **Cart TTL** — `carts.expiresAt` uses a MongoDB TTL index to automatically purge abandoned guest carts.
 7. **Auth scope** — `users` supports email/password and roles, but password hashing, token issuance and route protection are intentionally outside this schema's scope.

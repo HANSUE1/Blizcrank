@@ -86,7 +86,7 @@ SCHEMA.md               the MongoDB collections
 
 - Register and sign in (email + password, scrypt hashes, HttpOnly session cookies)
 - Customer accounts: profile, password change, saved addresses, order history
-- Guest checkout: order lookup by order number + email, no account needed
+- Checkout for signed-in customers only; orders show under Order history
 - Server-validated checkout: prices, shipping and stock are recomputed on the server; placing an order reserves stock, cancelling restores it
 - Admin panel with three screens: Orders (opens first, grouped by what to do next), Products and Customers and staff
 - Create, read, update and delete products on the admin page (saved to MongoDB)
@@ -108,8 +108,7 @@ SCHEMA.md               the MongoDB collections
 |-------|-----|------|
 | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | public | accounts |
 | `PATCH /api/auth/me`, `PUT /api/auth/me/password`, `POST/PATCH/DELETE /api/auth/me/addresses` | signed in | profile self-service |
-| `POST /api/orders` | public | checkout (guests allowed) |
-| `GET /api/orders/lookup?orderNumber=&email=` | public | guest order tracking |
+| `POST /api/orders` | customer | checkout (sign-in required) |
 | `GET /api/orders/mine`, `GET /api/orders/:id` | owner | order history and detail |
 | `GET /api/orders`, `PATCH /api/orders/:id`, `DELETE /api/orders/:id` | admin | order management |
 | `GET /api/products`, `GET /api/products/:id` | public | catalog data |

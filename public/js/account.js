@@ -1,8 +1,8 @@
 // Account dialog: sign in / register, profile, password, addresses, order history.
-// Order lookup works for guests too — orders live on the server.
+// Orders are for signed-in customers only.
 
 import { esc, money, fmtDate, openDialog, setupDialog, dialogHead, busyLabel } from "./util.js";
-import { state, setUser, logout, api, refreshSession, on, readStored, LAST_DETAILS_KEY } from "./store.js";
+import { state, setUser, logout, api, refreshSession, on } from "./store.js";
 import { paymentLabel, gcashPayHTML } from "./cart.js";
 
 const dlg = document.getElementById("account-dialog");
@@ -65,8 +65,7 @@ function guestView() {
       <button class="btn btn-gold btn-block" type="submit">Create account</button>
     </form>
     <p class="center muted small">Have an account? <button class="link-btn" type="button" data-act="mode">Sign in</button></p>`;
-  return dialogHead("Account", "Sign in to check out faster and track your orders.") + form + `
-    <p class="center muted small">Just tracking a delivery? <button class="link-btn" type="button" data-act="lookup">Order status</button></p>`;
+  return dialogHead("Account", "Sign in to check out and track your orders.") + form;
 }
 
 // ---- signed-in view -------------------------------------------------------------
@@ -291,7 +290,6 @@ dlg.addEventListener("click", (e) => {
     btn.textContent = show ? "Hide" : "Show";
     btn.setAttribute("aria-pressed", String(show));
   }
-  if (act === "lookup") openOrderLookup();
   if (act === "signout") busy(btn, () => { myOrders = []; editingAddress = null; return logout().then(renderAccount); });
   if (act === "addr-cancel") { editingAddress = null; renderAccount(); }
 });
@@ -371,54 +369,20 @@ const BUSY = {
   "password-form": "Changing password…", "address-form": "Saving address…",
 };
 
-// ---- guest order lookup -------------------------------------------------------
+// ---- order status -------------------------------------------------------------
 
-// Signed in: the account's orders come first, one tap each. The form below finds any other order;
-// it starts filled with this shopper's email, and for a guest with their last order number too.
+// Signed in: the account's orders, one tap each. Signed out: sign in first.
 export function openOrderLookup() {
-  const last = state.user ? null : readStored(LAST_DETAILS_KEY, null);
-  const email = state.user?.email || last?.email || "";
-  info.innerHTML = dialogHead("Order status", state.user ? "" : "Enter the order number from your confirmation and the email you used.") +
-    (state.user ? `<section class="info-body"><h3 class="pd-h">Your orders</h3><div data-orders><p class="muted small">Loading…</p></div></section>` : "") + `
-    <form class="info-body" id="lookup-form">
-      ${state.user ? '<h3 class="pd-h">Track another order</h3>' : ""}
-      <label class="field"><span>Order number</span><input name="orderNumber" placeholder="BZ-XXXXXXXX" required maxlength="40" autocomplete="off" value="${esc(last?.orderNumber || "")}" /></label>
-      <label class="field"><span>Email</span><input type="email" name="email" required autocomplete="email" value="${esc(email)}" /></label>
-      <p class="form-error" role="alert" hidden></p>
-      <button class="btn btn-gold btn-block" type="submit">Track order</button>
-    </form>`;
+  if (!state.user) return openAccount();
+  info.innerHTML = dialogHead("Order status") +
+    `<section class="info-body"><h3 class="pd-h">Your orders</h3><div data-orders><p class="muted small">Loading…</p></div></section>`;
   openDialog(info);
-  if (state.user) loadMyOrders(info);
-  // The first empty field, or the button when everything is already filled in.
-  const form = info.querySelector("#lookup-form");
-  ([...form.querySelectorAll("input")].find((i) => !i.value) ?? form.querySelector('[type="submit"]')).focus();
+  loadMyOrders(info);
 }
 
 info.addEventListener("click", (e) => {
   const order = myOrders.find((o) => o.orderNumber === e.target.closest("[data-order]")?.dataset.order);
   if (order) showOrder(order);
-});
-
-info.addEventListener("submit", async (e) => {
-  if (e.target.id !== "lookup-form") return;
-  e.preventDefault();
-  const f = Object.fromEntries(new FormData(e.target));
-  const error = e.target.querySelector(".form-error");
-  const submit = e.target.querySelector('[type="submit"]');
-  if (submit.disabled) return;
-  submit.disabled = true;
-  const restore = busyLabel(submit, "Looking up order…");
-  try {
-    const order = await api(`orders/lookup?orderNumber=${encodeURIComponent(f.orderNumber.trim())}&email=${encodeURIComponent(f.email.trim())}`);
-    error.hidden = true;
-    showOrder(order);
-  } catch (err) {
-    error.textContent = err.message;
-    error.hidden = false;
-  } finally {
-    restore();
-    submit.disabled = false;
-  }
 });
 
 // ---- shipping rates -----------------------------------------------------------

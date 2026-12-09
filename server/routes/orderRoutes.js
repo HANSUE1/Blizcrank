@@ -1,15 +1,14 @@
 import { Router } from "express";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import {
-  createOrder, myOrders, lookupOrder, getOrder, listOrders, updateOrder, deleteOrder,
+  createOrder, myOrders, getOrder, listOrders, updateOrder, deleteOrder,
 } from "../controllers/orderController.js";
 
 export const orderRoutes = Router();
 
-// Checkout and tracking are open to guests; everything else needs a session.
-orderRoutes.post("/", createOrder);
+// Checkout is for signed-in customers only.
+orderRoutes.post("/", requireAuth, createOrder);
 orderRoutes.get("/mine", requireAuth, myOrders);
-orderRoutes.get("/lookup", lookupOrder);
 orderRoutes.get("/:id", requireAuth, getOrder);
 
 orderRoutes.get("/", requireAdmin, listOrders);
