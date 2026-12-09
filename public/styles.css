@@ -191,6 +191,7 @@ input, select, textarea { font: inherit; color: inherit; }
   color: var(--ink-soft);
 }
 .action:hover { color: var(--ink); background: var(--surface); }
+.action[aria-pressed="true"] { color: var(--gold-bright); background: var(--surface); }
 .action svg { width: 22px; height: 22px; }
 .count {
   min-width: 22px; height: 22px; padding: 0 6px;
@@ -946,6 +947,29 @@ fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
   .pd-buy .btn { order: 1; flex-basis: 100%; }
   .wish-big { height: 48px; margin-left: auto; }
 }
+
+/* ---- Christmas theme: pine-green ground, gold kept, red badges, snow drifting over the header ---- */
+
+html.xmas {
+  --ground: #06140e;
+  --surface: #0b2017;
+  --surface-2: #10291e;
+  --line: #173626;
+  --line-strong: #2b5440;
+  --input: #0a1d14;
+}
+html.xmas .count { background: var(--red); color: #fff; }
+html.xmas .site-header::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff9, transparent),
+    radial-gradient(1.5px 1.5px at 90px 10px, #fff8, transparent),
+    radial-gradient(2.5px 2.5px at 150px 60px, #fffa, transparent),
+    radial-gradient(1.5px 1.5px at 210px 40px, #fff7, transparent);
+  background-size: 240px 80px;
+  animation: snow 12s linear infinite;
+}
+@keyframes snow { to { background-position: 40px 80px; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

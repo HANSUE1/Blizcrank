@@ -1,7 +1,7 @@
 // Entry point: loads data, renders the page and wires up shared interactions.
 
 import { esc, money, showToast, openDialog, setupDialog, dialogHead, renderInto, replay } from "./util.js";
-import { state, on, loadCatalog, loadSession, loadSaved, refreshCart, refreshSession, addToCart, toggleWish, wishCount } from "./store.js";
+import { state, on, loadCatalog, loadSession, loadSaved, refreshCart, refreshSession, addToCart, toggleWish, wishCount, readStored, writeStored } from "./store.js";
 import { cardHTML, renderRail, railProducts, renderCatalog, syncHearts, catalog } from "./cards.js";
 import { renderNav, renderFilterChips, renderSpecimen, renderCategoryTiles, renderWhy, renderBrands, setupNewsletter } from "./home.js";
 import { openProduct } from "./product.js";
@@ -98,6 +98,17 @@ document.addEventListener("click", (e) => {
 document.getElementById("cart-btn").addEventListener("click", openCart);
 document.getElementById("account-btn").addEventListener("click", openAccount);
 document.getElementById("wishlist-btn").addEventListener("click", openWishlist);
+
+// Christmas theme toggle, remembered in this browser.
+const XMAS_KEY = "blitzcrank-xmas";
+const xmasBtn = document.getElementById("xmas-btn");
+function setXmas(on) {
+  document.documentElement.classList.toggle("xmas", on);
+  xmasBtn.setAttribute("aria-pressed", String(on));
+  writeStored(XMAS_KEY, on);
+}
+setXmas(readStored(XMAS_KEY, false) === true);
+xmasBtn.addEventListener("click", () => setXmas(xmasBtn.getAttribute("aria-pressed") !== "true"));
 
 // The account button reflects the session: "Sign in" for guests, a greeting for members.
 function updateAccountButton() {
