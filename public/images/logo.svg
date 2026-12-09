@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 34 34">
+  <!-- A gold coin split by a lightning cut; the right half is struck up and to the side. -->
+  <defs>
+    <mask id="cut"><rect x="-1" y="-1" width="34" height="34" fill="#fff"/><path d="M21.5 0 12 15.2h8L10.5 32" stroke="#000" stroke-width="3" fill="none" stroke-miterlimit="10"/></mask>
+    <clipPath id="left"><path d="M0 0H21.5L12 15.2H20L10.5 32H0Z"/></clipPath>
+    <clipPath id="right"><path d="M21.5 0H32V32H10.5L20 15.2H12Z"/></clipPath>
+  </defs>
+  <g mask="url(#cut)"><circle cx="16" cy="16" r="14.5" fill="#e0a93f" clip-path="url(#left)"/></g>
+  <g transform="translate(1.4 -1.4)"><g mask="url(#cut)"><circle cx="16" cy="16" r="14.5" fill="#f0c05c" clip-path="url(#right)"/></g></g>
+</svg>

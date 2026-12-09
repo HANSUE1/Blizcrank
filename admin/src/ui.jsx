@@ -1,13 +1,7 @@
 // The shop's mark and the handful of outline icons the admin uses (16px, 1.5px stroke).
 
-export function Mark() {
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#e0a93f" />
-      <path d="M18 4 8 18h6l-2 10 12-15h-7z" fill="#17110a" />
-    </svg>
-  );
-}
+// The store's logo, served with the storefront's images.
+export const Mark = () => <img src="/images/logo.svg" alt="" width="28" height="28" />;
 
 const PATHS = {
   box: "M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9",

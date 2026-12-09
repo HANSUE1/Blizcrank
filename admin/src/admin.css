@@ -86,7 +86,7 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   border-right: 1px solid var(--border);
 }
 .mark { display: flex; align-items: center; gap: 10px; padding: 4px 8px; text-decoration: none; color: var(--text); }
-.mark svg { width: 28px; height: 28px; flex: none; }
+.mark img { width: 28px; height: 28px; flex: none; }
 .mark strong { display: block; font-weight: 500; font-size: 15px; line-height: 1.2; }
 .mark small { display: block; color: var(--faint); font-size: var(--fs-small); }
 .nav { display: grid; gap: 2px; }
