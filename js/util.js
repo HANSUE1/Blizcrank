@@ -40,20 +40,54 @@ export function renderInto(root, html) {
 // ---- toast (a popover, so it shows above open dialogs) ------------------------
 
 let toastTimer = null;
+let undoAction = null;
 
-export function showToast(html) {
+function hideToast() {
   const toast = document.getElementById("toast");
-  toast.innerHTML = html;
+  clearTimeout(toastTimer);
+  toast.classList.remove("is-visible");
+  toastTimer = setTimeout(() => { if (toast.hidePopover && toast.matches(":popover-open")) toast.hidePopover(); }, 260);
+}
+
+// undo: runs if the shopper taps "Undo"; the toast then stays longer, so there is time to reach it.
+export function showToast(html, undo = null) {
+  const toast = document.getElementById("toast");
+  if (!toast.dataset.ready) {
+    toast.dataset.ready = "1";
+    toast.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-undo]") || !undoAction) return;
+      const run = undoAction;
+      undoAction = null;
+      hideToast();
+      run();
+    });
+  }
+  undoAction = undo;
+  toast.innerHTML = html + (undo ? ' <button class="toast-link" type="button" data-undo>Undo</button>' : "");
   if (toast.showPopover) {
     if (toast.matches(":popover-open")) toast.hidePopover();
     toast.showPopover(); // re-showing puts it on top of the newest dialog
   }
   toast.classList.add("is-visible");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.classList.remove("is-visible");
-    toastTimer = setTimeout(() => { if (toast.hidePopover && toast.matches(":popover-open")) toast.hidePopover(); }, 260);
-  }, 2600);
+  toastTimer = setTimeout(hideToast, undo ? 6000 : 2600);
+}
+
+// Says what a busy button is doing ("Placing order…"); returns a function that puts its label back.
+export function busyLabel(button, text) {
+  if (!button) return () => {};
+  const before = button.innerHTML;
+  button.textContent = text;
+  button.setAttribute("aria-busy", "true");
+  return () => { button.innerHTML = before; button.removeAttribute("aria-busy"); };
+}
+
+// Plays a one-off CSS animation again, even if it ran a moment ago.
+export function replay(el, className) {
+  if (!el) return;
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
 }
 
 // ---- dialogs ----------------------------------------------------------------
