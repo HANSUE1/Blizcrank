@@ -26,8 +26,6 @@ export function starsHTML(rating, count) {
          `<span class="rating-text">${Number(rating).toFixed(1)} (${count})</span>`;
 }
 
-export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 // Replaces root's content and puts keyboard focus back on the matching control (same id and data-* attributes).
 export function renderInto(root, html) {
   const el = root.contains(document.activeElement) ? document.activeElement : null;

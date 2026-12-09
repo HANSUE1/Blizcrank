@@ -80,10 +80,11 @@ js/art.js, util.js    product line art and icons; formatting/dialog helpers
 - Browse the full product catalog, categories and brands
 - Search, filter and sort products client-side
 - Product quick view with variants, specs and stock
-- Shopping cart with quantity management (persisted in `localStorage`)
+- Shopping cart with quantity management (saved to the account when signed in, `localStorage` for guests)
 - Wishlist (saved to the account when signed in, `localStorage` for guests)
 - Shipping region selection and cost estimation
 - Newsletter sign-up, stored once per address
+- Homepage sections fade in as they scroll into view and out as they leave; dialogs and drawers fade in and out (all motion is off when the system asks for reduced motion)
 - Sign-in lockout: 10 failed attempts from one IP for one email locks it for 15 minutes
 
 ### API surface
@@ -102,11 +103,11 @@ js/art.js, util.js    product line art and icons; formatting/dialog helpers
 | `GET /api/catalog` | public | storefront catalog |
 | `POST /api/newsletter` | public | newsletter sign-up |
 
-## What does not work (requires a backend)
+## Not built yet
 
-- Real payment processing
+- Real payment processing (GCash shows a mock QR)
 - Coupons
-- Newsletter subscription storage (stored locally only)
+
 ### Tests
 
 `npm test` runs the storefront unit tests and the checkout integration tests. The integration tests need a local MongoDB at `mongodb://127.0.0.1:27017` (or `TEST_MONGODB_URI`); they use and drop the `blitzcrank_test_checkout` database, never Atlas, and are skipped when no database is reachable.

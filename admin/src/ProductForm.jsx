@@ -35,7 +35,7 @@ export default function ProductForm({ product, brands, categories, onSave, onClo
   const removeImage = (key) =>
     setImages((list) => {
       const next = list.filter((i) => i.key !== key);
-      if (next.length && !next.some((i) => i.isPrimary)) next[0].isPrimary = true; // keep exactly one main photo
+      if (next.length && !next.some((i) => i.isPrimary)) next[0] = { ...next[0], isPrimary: true }; // keep exactly one main photo; copy, never mutate state
       return next;
     });
 

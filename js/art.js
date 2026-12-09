@@ -91,5 +91,3 @@ export const CATEGORY_ART = {
   headsets: ["headset", "#7fd0a8"], monitors: ["monitor", "#e0b670"], handhelds: ["handheld", "#ef8a8a"],
   controllers: ["controller", "#dfe5f2"],
 };
-
-export const categoryArt = (slug) => art(...(CATEGORY_ART[slug] ?? ["laptop", "#9fb2cf"]));

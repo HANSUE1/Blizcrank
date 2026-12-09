@@ -24,11 +24,12 @@ export const paymentLabel = (provider) => PAYMENT_METHODS.find(([id]) => id === 
 
 const hasProblems = (cart) => cart.items.some((i) => !i.inStock);
 
-function regionSelect(id, preferred = null) {
-  const selected = preferred || state.region;
+const defaultAddress = () => state.user?.addresses?.find((a) => a.isDefault) || state.user?.addresses?.[0] || null;
+
+function regionSelect(id) {
   return `<select id="${id}" name="region" required>
     <option value="">Select region…</option>
-    ${state.rates.map((r) => `<option value="${esc(r.region)}"${r.region === selected ? " selected" : ""}>${esc(r.region)}</option>`).join("")}
+    ${state.rates.map((r) => `<option value="${esc(r.region)}"${r.region === state.region ? " selected" : ""}>${esc(r.region)}</option>`).join("")}
   </select>`;
 }
 
@@ -137,7 +138,7 @@ function applyPrefill(kind) {
 
 function checkoutView() {
   const c = state.cart;
-  const addr = state.user?.addresses?.find((a) => a.isDefault) || state.user?.addresses?.[0] || null;
+  const addr = defaultAddress();
   const who = addr?.recipientName || [state.user?.firstName, state.user?.lastName].filter(Boolean).join(" ") || "";
   const v = (key) => esc(addr?.[key] || "");
   const pay = PAYMENT_METHODS.map(([value, label, note], i) => `
@@ -173,7 +174,7 @@ function checkoutView() {
           <label class="field"><span>Province</span><input name="province" autocomplete="address-level1" required maxlength="120" value="${v("province")}" /></label>
           <label class="field"><span>Postal code</span><input name="postalCode" autocomplete="postal-code" required maxlength="12" inputmode="numeric" value="${v("postalCode")}" /></label>
         </div>
-        <label class="field"><span>Region (for shipping)</span>${regionSelect("checkout-region", addr?.region || null)}</label>
+        <label class="field"><span>Region (for shipping)</span>${regionSelect("checkout-region")}</label>
         ${state.user ? `
         <div class="save-address">
           <label class="check-option"><input type="checkbox" name="saveAddress" /> <span>Save this address to my account</span></label>
@@ -284,7 +285,12 @@ dlg.addEventListener("click", (e) => {
     if (act === "inc") setQty(item.variantId, item.quantity + 1);
     else if (act === "dec") setQty(item.variantId, item.quantity - 1);
     else if (act === "remove") removeItem(item.variantId);
-    else if (act === "checkout") show("checkout");
+    else if (act === "checkout") {
+      // The form starts on the saved address, so the shipping fee and total must use its region too.
+      const region = defaultAddress()?.region;
+      if (region && region !== state.region && state.rates.some((r) => r.region === region)) setRegion(region);
+      show("checkout");
+    }
     else if (act === "back") show("cart");
   } catch (err) { showToast(esc(err.message)); }
 });
