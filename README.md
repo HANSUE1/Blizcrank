@@ -67,6 +67,7 @@ public/                 the storefront, served as-is (nothing else is public)
   js/product.js         product quick view (variants, stock, specs)
   js/cart.js            cart drawer, shipping estimate, checkout (order stored on the server)
   js/account.js         sign in/register, profile, addresses, order history and tracking
+  js/pricing.js         money format and shipping/VAT totals, shared by the cart, checkout, order email and admin
   js/art.js, util.js    product line art and icons (art.js is shared with the server); formatting/dialog helpers
 
 server/                 the Express API (never served to browsers)

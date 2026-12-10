@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { money } from "../public/js/pricing.js";
 
 // SMTP settings come from .env. Without SMTP_HOST no email is sent, so dev and tests run without a mail server.
 const { SMTP_HOST, SMTP_PORT = "587", SMTP_USER, SMTP_PASS, MAIL_FROM } = process.env;
@@ -9,8 +10,6 @@ const transport = SMTP_HOST && nodemailer.createTransport({
   auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
 });
 
-const peso = (cents) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(cents / 100);
-
 export function orderConfirmationText(order) {
   const a = order.shippingAddress;
   return [
@@ -18,11 +17,11 @@ export function orderConfirmationText(order) {
     ``,
     `Order number: ${order.orderNumber}`,
     ``,
-    ...order.items.map((i) => `${i.quantity} x ${i.productName} (${i.variantName})  ${peso(i.lineTotalCents)}`),
+    ...order.items.map((i) => `${i.quantity} x ${i.productName} (${i.variantName})  ${money(i.lineTotalCents)}`),
     ``,
-    `Subtotal: ${peso(order.subtotalCents)}`,
-    `Shipping: ${peso(order.shippingCents)}`,
-    `Total:    ${peso(order.totalCents)} (VAT included: ${peso(order.taxCents)})`,
+    `Subtotal: ${money(order.subtotalCents)}`,
+    `Shipping: ${money(order.shippingCents)}`,
+    `Total:    ${money(order.totalCents)} (VAT included: ${money(order.taxCents)})`,
     `Payment:  ${order.payments[0]?.provider === "cod" ? "Cash on delivery" : "GCash"}`,
     ``,
     `Ship to:`,
@@ -30,7 +29,7 @@ export function orderConfirmationText(order) {
     [a.line1, a.barangay, a.city, a.province, a.postalCode].filter(Boolean).join(", "),
     a.phone,
     ``,
-    `Track your order with the order number and this email address on our store.`,
+    `To track it, sign in to our store with this email address and open Order history.`,
   ].join("\n");
 }
 

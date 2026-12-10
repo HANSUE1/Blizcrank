@@ -2,7 +2,7 @@
 // so one account can never read or change another's. Guests keep theirs in the browser.
 
 import { models } from "../db/index.js";
-import { fail, str, isObjectId } from "./input.js";
+import { fail, str, readLines } from "./input.js";
 
 const { Cart, Product, User } = models;
 
@@ -26,17 +26,10 @@ export async function getSaved(req, res) {
 async function readCartItems(body) {
   if (!Array.isArray(body?.items)) throw fail(400, "Send the cart as a list of items.");
   if (body.items.length > MAX_LINES) throw fail(400, `A cart holds at most ${MAX_LINES} different items.`);
-  const wanted = new Map();
-  for (const i of body.items) {
-    const variantId = String(i?.variantId ?? "");
-    const quantity = Number(i?.quantity);
-    if (!isObjectId(variantId)) continue;
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw fail(400, "Quantity must be between 1 and 99.");
-    wanted.set(variantId, Math.min(99, (wanted.get(variantId) ?? 0) + quantity));
-  }
-  if (!wanted.size) return [];
-  const products = await Product.find({ "variants._id": { $in: [...wanted.keys()] }, isActive: { $ne: false } }).lean();
-  return [...wanted].flatMap(([variantId, quantity]) => {
+  const wanted = readLines(body.items);
+  if (!wanted.length) return [];
+  const products = await Product.find({ "variants._id": { $in: wanted.map((i) => i.variantId) }, isActive: { $ne: false } }).lean();
+  return wanted.flatMap(({ variantId, quantity }) => {
     const product = products.find((p) => p.variants.some((v) => String(v._id) === variantId));
     const v = product?.variants.find((x) => String(x._id) === variantId);
     if (!v) return [];

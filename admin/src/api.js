@@ -18,7 +18,8 @@ export async function request(url, method = "GET", body) {
   return data;
 }
 
-export const money = (cents) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format((cents ?? 0) / 100);
+// The storefront's formatter, so admin and store show the same amount the same way.
+export { money } from "../../public/js/pricing.js";
 
 // Sends the file as the raw request body; the server stores the bytes in
 // MongoDB and answers { id, url, mimeType, size }.

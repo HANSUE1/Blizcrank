@@ -91,6 +91,18 @@ test("checkout needs a signed-in account, and the order takes the account's emai
   assert.equal((await client()("/orders/lookup?orderNumber=x&email=buyer@example.com")).status, 401); // guest lookup is gone
 });
 
+test("another shopper's order answers like a missing one", { skip }, async () => {
+  const { variantId } = await productWithStock("PROBE-1", 1);
+  const { body: order } = await buyer("/orders", { method: "POST", body: orderBody(variantId) });
+  const other = client();
+  await other("/auth/register", { method: "POST", body: { email: "prober@example.com", password: "prober-pass-1" } });
+  const theirs = await other(`/orders/${order.orderNumber}`);
+  const missing = await other("/orders/BZ-00000000");
+  assert.deepEqual([theirs.status, theirs.body], [missing.status, missing.body]);
+  assert.equal(theirs.status, 404);
+  assert.equal((await buyer(`/orders/${order.orderNumber}`)).status, 200);
+});
+
 test("two shoppers racing for the last unit: exactly one gets it", { skip }, async () => {
   const { product, variantId } = await productWithStock("RACE-1", 1);
   const results = await Promise.all([1, 2, 3].map(() => buyer("/orders", { method: "POST", body: orderBody(variantId) })));

@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { models } from "../db/index.js";
-import { fail, str, EMAIL_RE, isObjectId } from "./input.js";
+import { fail, str, isObjectId, readLines } from "./input.js";
 import { sendOrderConfirmation } from "../mail.js";
+import { orderTotals } from "../../public/js/pricing.js";
 
 const { Product, Order, ShippingRate } = models;
 // The allowed values come from the Order model, so the checks here and the schema never disagree.
@@ -16,36 +17,22 @@ export function newOrderNumber() {
 }
 
 // Prices, shipping and VAT are recomputed here — a tampered cart cannot change them.
+// The rules are the storefront's own (public/js/pricing.js), so the cart's estimate and the order always agree.
 export function quoteOrder(items, rate) {
   const subtotalCents = items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
-  const free = rate && rate.freeOverCents !== null && subtotalCents >= rate.freeOverCents;
-  const shippingCents = !rate ? null : free || items.length === 0 ? 0 : rate.feeCents;
-  const totalCents = subtotalCents + (shippingCents || 0);
+  const { shippingCents, taxCents, totalCents } = orderTotals(subtotalCents, items.length, rate);
   return {
     itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
     subtotalCents,
     shippingCents: shippingCents ?? 0,
-    taxCents: Math.round((totalCents * 12) / 112), // prices already include 12% VAT
+    taxCents,
     totalCents,
   };
 }
 
 function readItems(body) {
   if (!Array.isArray(body?.items) || !body.items.length) throw fail(400, "Your cart is empty.");
-  const items = body.items.map((i) => {
-    const variantId = String(i?.variantId ?? "");
-    const quantity = Number(i?.quantity);
-    if (!isObjectId(variantId)) throw fail(400, "Your cart contains an item that is no longer sold.");
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw fail(400, "Quantity must be between 1 and 99.");
-    return { variantId, quantity };
-  });
-  // Merge the same variant added twice.
-  return items.reduce((acc, { variantId, quantity }) => {
-    const found = acc.find((i) => i.variantId === variantId);
-    if (found) found.quantity = Math.min(99, found.quantity + quantity);
-    else acc.push({ variantId, quantity });
-    return acc;
-  }, []);
+  return readLines(body.items, { strict: true });
 }
 
 function readShippingAddress(body) {
@@ -193,7 +180,8 @@ async function findOrder(id) {
 export async function getOrder(req, res) {
   const order = await findOrder(req.params.id);
   const owns = order.userId && String(order.userId) === String(req.user?._id);
-  if (!owns && req.user?.role !== "admin") throw fail(403, "That order is not yours.");
+  // Someone else's order answers like a missing one, so order numbers cannot be probed.
+  if (!owns && req.user?.role !== "admin") throw fail(404, "Order not found.");
   res.json(order);
 }
 

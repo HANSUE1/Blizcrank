@@ -254,8 +254,10 @@ async function init() {
   on("catalog", renderProducts); // stock and prices change after an order
   countersReady = true;
   revealOnScroll();
-  // Deep links like /#product=sony-ps5-pro or /#category=gpus
+  // Deep links like /#product=sony-ps5-pro or /#category=gpus, on load and whenever the hash changes
+  // (a link pasted into this tab, Back and Forward).
   if (location.hash) followLink(location.hash);
+  window.addEventListener("hashchange", () => followLink(location.hash));
 }
 
 // Parts of each homepage section fade in as they scroll into view and fade out as they leave it. Only elements

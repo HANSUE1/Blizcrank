@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { hashPassword, verifyPassword } from "../server/db/password.js";
 import { parseCookies, newToken, hashToken } from "../server/middleware/auth.js";
 import { newOrderNumber, quoteOrder } from "../server/controllers/orderController.js";
+import { readLines } from "../server/controllers/input.js";
 
 test("passwords hash and verify, and never in plain text", async () => {
   const stored = await hashPassword("correct horse battery");
@@ -54,4 +55,15 @@ test("checkout totals come from server prices, not the browser", () => {
     { itemCount: 3, subtotalCents: 60000, shippingCents: 500, taxCents: 6482, totalCents: 60500 });
   assert.deepEqual(quoteOrder([], luzon),
     { itemCount: 0, subtotalCents: 0, shippingCents: 0, taxCents: 0, totalCents: 0 });
+});
+
+test("cart lines merge repeats, cap quantities and treat bad ids by mode", () => {
+  const a = "a".repeat(24);
+  const b = "b".repeat(24);
+  assert.deepEqual(readLines([{ variantId: a, quantity: 60 }, { variantId: b, quantity: 1 }, { variantId: a, quantity: 60 }]),
+    [{ variantId: a, quantity: 99 }, { variantId: b, quantity: 1 }]);
+  assert.deepEqual(readLines([{ variantId: "nope", quantity: 1 }]), []); // a saved cart skips it
+  assert.throws(() => readLines([{ variantId: "nope", quantity: 1 }], { strict: true }), /no longer sold/); // checkout refuses it
+  assert.throws(() => readLines([{ variantId: a, quantity: 0 }]), /between 1 and 99/);
+  assert.throws(() => readLines([{ variantId: a, quantity: 1.5 }]), /between 1 and 99/);
 });

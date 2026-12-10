@@ -1,5 +1,5 @@
 import { models } from "../db/index.js";
-import { fail, str, isObjectId } from "./input.js";
+import { fail, str, isObjectId, isImageUrl } from "./input.js";
 import { CATEGORY_ART } from "../../public/js/art.js";
 import { deleteUnreferenced } from "./mediaController.js";
 
@@ -16,6 +16,7 @@ function imageFields(body, name) {
   const images = (Array.isArray(body?.images) ? body.images : []).map((img, i) => {
     const url = str(img?.url, 2048);
     if (!url) throw fail(400, "Every image needs a photo. Remove the empty ones.");
+    if (!isImageUrl(url)) throw fail(400, "Photos must be uploads, store image paths or http(s) links.");
     return {
       url,
       alt: str(img?.alt, 300) || name, // never leave the storefront an empty alt

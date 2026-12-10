@@ -32,6 +32,12 @@ test("image form data is normalised without a database", () => {
   assert.equal(fields.images[1].alt, "Deck"); // an empty alt falls back to the product name
   assert.throws(() => productFields({ ...form, images: [{ url: "" }] }), /needs a photo/);
   assert.deepEqual(productFields({ ...form, images: [] }).images, []); // no photos is fine
+  for (const url of ["javascript:alert(1)", "data:text/html,x", "//evil.example/x.png", "JaVaScRiPt:x"]) {
+    assert.throws(() => productFields({ ...form, images: [{ url }] }), /Photos must be/, url);
+  }
+  for (const url of ["images/thumbs/a.webp", "/images/a.png", "https://cdn.example.com/a.jpg"]) {
+    assert.equal(productFields({ ...form, images: [{ url }] }).imageUrl, url);
+  }
 });
 
 if (db) {

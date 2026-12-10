@@ -2,6 +2,8 @@
 // Catalog, orders and accounts come from the server (MongoDB). The cart and wishlist belong to the
 // signed-in account (saved on the server); a guest's stay in this browser until they sign in.
 
+import { orderTotals } from "./pricing.js";
+
 export const state = {
   products: [],        // product cards from api/catalog
   bySlug: {},
@@ -123,15 +125,7 @@ function computeQuote(saved) {
   const itemCount = items.reduce((s, i) => s + i.quantity, 0);
 
   const shipping = state.rates.find((r) => r.region === state.region) ?? null;
-  let shippingCents = null;
-  if (shipping) {
-    const free = shipping.freeOverCents !== null && subtotalCents >= shipping.freeOverCents;
-    shippingCents = !items.length || free ? 0 : shipping.feeCents;
-  }
-
-  const totalCents = subtotalCents + (shippingCents || 0);
-  const taxCents = Math.round((totalCents * 12) / 112); // prices already include 12% VAT
-  return { items, itemCount, subtotalCents, shipping, shippingCents, taxCents, totalCents };
+  return { items, itemCount, subtotalCents, shipping, ...orderTotals(subtotalCents, items.length, shipping) };
 }
 
 export function refreshCart() {
