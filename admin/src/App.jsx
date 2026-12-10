@@ -5,16 +5,18 @@ import Login from "./Login.jsx";
 import Products from "./Products.jsx";
 import Orders from "./Orders.jsx";
 import Users from "./Users.jsx";
+import Overview from "./Overview.jsx";
 
 const flatten = (list, prefix = "") =>
   list.flatMap((c) => [{ slug: c.slug, label: prefix + c.name }, ...flatten(c.children, `${prefix}${c.name} / `)]);
 
-// Orders first: fulfilling them is the job that comes up most.
-const SCREENS = [["orders", "Orders", "box"], ["products", "Products", "tag"], ["users", "Customers and staff", "people"]];
+// The overview opens the admin: the span's takings and sales, with the orders waiting one click away.
+// Orders come next: fulfilling them is the job that comes up most.
+const SCREENS = [["overview", "Overview", "chart"], ["orders", "Orders", "box"], ["products", "Products", "tag"], ["users", "Customers and staff", "people"]];
 
 export default function App() {
   const [me, setMe] = useState(undefined); // undefined = checking, null = signed out
-  const [screen, setScreen] = useState(() => (SCREENS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "orders"));
+  const [screen, setScreen] = useState(() => (SCREENS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "overview"));
   const [catalog, setCatalog] = useState({ brands: [], categories: [], photos: {} });
   const [toFulfil, setToFulfil] = useState(null);
   const [error, setError] = useState("");
@@ -78,6 +80,7 @@ export default function App() {
 
       <main className="canvas">
         <p role="alert" className="notice bad">{error}</p>
+        {screen === "overview" && <Overview onCount={setToFulfil} onOpenOrders={() => setScreen("orders")} />}
         {screen === "orders" && <Orders onCount={setToFulfil} />}
         {screen === "products" && <Products catalog={catalog} onCatalogChange={loadCatalog} />}
         {screen === "users" && <Users me={me} />}

@@ -4,6 +4,7 @@
 export const Mark = () => <img src="/images/logo.svg" alt="" width="28" height="28" />;
 
 const PATHS = {
+  chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8",
   box: "M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9",
   tag: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.4 3.3-5.5 6.5-5.5s5.7 2.1 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.8 3 2.6 3.5 5.2",
