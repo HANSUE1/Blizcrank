@@ -160,7 +160,9 @@ export async function createOrder(req, res) {
       throw err;
     }
   }
-  sendOrderConfirmation(order); // not awaited: the shopper does not wait on the mail server
+  // Not awaited: the shopper does not wait on the mail server. The link goes to STORE_URL, else the store they ordered from.
+  const storeUrl = (process.env.STORE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
+  sendOrderConfirmation(order, { storeUrl });
   res.status(201).json(order);
 }
 

@@ -21,7 +21,10 @@ Accounts, orders and the catalog live in MongoDB. Each signed-in account has its
    SMTP_USER=you@gmail.com
    SMTP_PASS=<app password>
    MAIL_FROM="Blitzcrank <you@gmail.com>"
+   STORE_URL=https://your-store.example   # optional: the email's "View your order" link; defaults to the address the shopper ordered from
    ```
+
+   The confirmation is an HTML email with a plain-text copy: order number, items, totals with VAT, payment instructions (cash on delivery or GCash) and the shipping address.
 
 2. Install and start:
 
