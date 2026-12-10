@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { app } from "../server/server.js";
 import { mongoose, models } from "../server/db/index.js";
 
-const { Product, ShippingRate, User, Order, NewsletterSubscriber, Cart } = models;
+const { Product, ShippingRate, User, Order, NewsletterSubscriber, Cart, Category } = models;
 const URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/blitzcrank_test_checkout";
 const db = await mongoose.connect(URI, { serverSelectionTimeoutMS: 2000 }).then(() => true, () => false);
 const skip = db ? false : "no local MongoDB";
@@ -295,4 +295,38 @@ test("the admin page is served to admins only", { skip }, async () => {
   }
   const admin = await page(await signIn("page-admin@example.com", "admin-pass-1", "admin"));
   assert.deepEqual([admin.status, admin.headers.get("cache-control")], [200, "no-store"]);
+});
+
+test("the overview's figures count kept orders by day, split collected from still to collect", { skip }, async () => {
+  const admin = await adminClient("stats-admin@example.com");
+  assert.equal((await buyer("/orders/stats")).status, 403);
+  await Category.create({ slug: "stats-mice", name: "Stats mice" });
+  const { product, variantId } = await productWithStock("STATS-1", 10);
+  await Product.updateOne({ _id: product._id }, { categorySlug: "stats-mice" });
+  const before = (await admin("/orders/stats?days=7")).body;
+
+  const kept = (await buyer("/orders", { method: "POST", body: orderBody(variantId, 2) })).body;
+  const paid = (await buyer("/orders", { method: "POST", body: orderBody(variantId, 1) })).body;
+  const dropped = (await buyer("/orders", { method: "POST", body: orderBody(variantId, 3) })).body;
+  await admin(`/orders/${paid._id}`, { method: "PATCH", body: { paymentStatus: "paid" } });
+  await admin(`/orders/${dropped._id}`, { method: "PATCH", body: { status: "cancelled" } });
+  // an order from 10 days ago belongs to the previous 7-day window, not this one
+  await Order.updateOne({ _id: kept._id }, { placedAt: new Date(Date.now() - 10 * 86_400_000) });
+
+  const { status, body } = await admin("/orders/stats?days=7");
+  assert.equal(status, 200);
+  assert.equal(body.columns.length, 7);
+  assert.equal(body.totals.orders - before.totals.orders, 1);
+  assert.equal(body.totals.revenueCents - before.totals.revenueCents, paid.totalCents);
+  assert.equal(body.previous.orders - before.previous.orders, 1);
+  const today = body.columns.at(-1);
+  const todayBefore = before.columns.at(-1);
+  assert.equal(today.collectedCents - todayBefore.collectedCents, paid.totalCents);
+  assert.equal(today.toCollectCents - todayBefore.toCollectCents, 0);
+  assert.deepEqual(body.categories.find((x) => x.name === "Stats mice"), { name: "Stats mice", units: 1, revenueCents: 1000 });
+  assert.equal(body.toFulfil - before.toFulfil, 2); // the cancelled order is no longer waiting
+
+  const weeks = (await admin("/orders/stats?days=84")).body;
+  assert.deepEqual([weeks.days, weeks.step, weeks.columns.length], [84, 7, 12]);
+  assert.equal((await admin("/orders/stats?days=5")).body.days, 30); // unknown ranges fall back to 30 days
 });

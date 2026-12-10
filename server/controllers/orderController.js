@@ -4,7 +4,7 @@ import { fail, str, isObjectId, readLines } from "./input.js";
 import { sendOrderConfirmation } from "../mail.js";
 import { orderTotals } from "../../public/js/pricing.js";
 
-const { Product, Order, ShippingRate } = models;
+const { Product, Order, ShippingRate, Category } = models;
 // The allowed values come from the Order model, so the checks here and the schema never disagree.
 const enumOf = (schema, path) => schema.path(path).enumValues;
 const PAYMENT_PROVIDERS = enumOf(Order.schema.path("payments").schema, "provider");
@@ -194,6 +194,79 @@ export async function listOrders(req, res) {
   if (str(req.query.status, 30)) filter.status = str(req.query.status, 30);
   const orders = await Order.find(filter).sort({ placedAt: -1 }).limit(200).lean();
   res.json(orders);
+}
+
+// ---- figures for the admin overview ---------------------------------------------------
+
+const DAY = 86_400_000;
+// shortcut: Manila keeps no daylight saving, so a fixed UTC+8 offset gives its calendar days exactly; use Intl time zones if the shop ever reports for another zone.
+const MANILA = 8 * 3_600_000;
+const dayOf = (ms) => new Date(ms + MANILA).toISOString().slice(0, 10); // the Manila date, e.g. "2026-12-10"
+export const STATS_RANGES = { 7: 1, 30: 1, 84: 7 }; // days shown -> days per column (12 weeks read as 12 weekly columns)
+const OPEN = ["pending", "paid", "processing"];
+
+// Takings, orders and units for the last 7, 30 or 84 days (Manila days, today included) and the same span before it.
+// Cancelled and refunded orders count for nothing. "Collected" is an order marked paid; part-paid orders record no
+// part amount, so they count as still to collect.
+export async function orderStats(req, res) {
+  const days = Number(req.query.days) in STATS_RANGES ? Number(req.query.days) : 30;
+  const step = STATS_RANGES[days];
+  const end = Math.floor((Date.now() + MANILA) / DAY) * DAY - MANILA + DAY; // midnight after today, Manila time
+  const start = end - days * DAY;
+  const prevStart = start - days * DAY;
+
+  // shortcut: reads the two windows' orders into memory; move to an aggregation pipeline past ~50k orders per window.
+  const [orders, toFulfil] = await Promise.all([
+    Order.find(
+      { placedAt: { $gte: new Date(prevStart), $lt: new Date(end) }, status: { $nin: CLOSED }, paymentStatus: { $ne: "refunded" } },
+      { placedAt: 1, totalCents: 1, paymentStatus: 1, "items.productId": 1, "items.quantity": 1, "items.lineTotalCents": 1 },
+    ).lean(),
+    Order.countDocuments({ status: { $in: OPEN } }),
+  ]);
+
+  const blank = () => ({ revenueCents: 0, orders: 0, units: 0 });
+  const totals = blank();
+  const previous = blank();
+  const columns = Array.from({ length: days / step }, (_, i) => ({
+    from: dayOf(start + i * step * DAY), to: dayOf(start + ((i + 1) * step - 1) * DAY), collectedCents: 0, toCollectCents: 0,
+  }));
+  const byProduct = new Map(); // productId -> { units, revenueCents }
+
+  for (const o of orders) {
+    const t = o.placedAt.getTime();
+    const units = o.items.reduce((n, i) => n + i.quantity, 0);
+    const sum = t >= start ? totals : previous;
+    sum.revenueCents += o.totalCents;
+    sum.orders += 1;
+    sum.units += units;
+    if (t < start) continue;
+    const col = columns[Math.floor((t - start) / (step * DAY))];
+    col[o.paymentStatus === "paid" ? "collectedCents" : "toCollectCents"] += o.totalCents;
+    for (const i of o.items) {
+      const p = byProduct.get(String(i.productId)) ?? { units: 0, revenueCents: 0 };
+      p.units += i.quantity;
+      p.revenueCents += i.lineTotalCents;
+      byProduct.set(String(i.productId), p);
+    }
+  }
+
+  // Units by the category each product sits in today; a product since deleted is grouped on its own.
+  const products = await Product.find({ _id: { $in: [...byProduct.keys()] } }, { categorySlug: 1 }).lean();
+  const slugOf = new Map(products.map((p) => [String(p._id), p.categorySlug || null]));
+  const names = new Map((await Category.find({ slug: { $in: [...new Set(slugOf.values())] } }, { slug: 1, name: 1 }).lean())
+    .map((c) => [c.slug, c.name]));
+  const byCategory = new Map();
+  for (const [id, p] of byProduct) {
+    const slug = slugOf.get(id);
+    const name = slug ? (names.get(slug) ?? "Uncategorised") : slugOf.has(id) ? "Uncategorised" : "Removed from the store";
+    const c = byCategory.get(name) ?? { name, units: 0, revenueCents: 0 };
+    c.units += p.units;
+    c.revenueCents += p.revenueCents;
+    byCategory.set(name, c);
+  }
+  const categories = [...byCategory.values()].sort((a, b) => b.units - a.units || b.revenueCents - a.revenueCents);
+
+  res.json({ days, step, from: dayOf(start), to: dayOf(end - DAY), totals, previous, columns, categories, toFulfil });
 }
 
 const inSet = (set, v) => set.includes(v) ? v : undefined;
