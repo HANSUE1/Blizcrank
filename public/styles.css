@@ -971,7 +971,7 @@ html.xmas .site-header::after {
    in and out; the specimen is dealt like a card. Only with motion allowed, so the reduced page is the finished page. ---- */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* translate, not transform, so a tilted card (brand card, specimen) keeps its rotate. */
+  /* translate, not transform, so a tilted card (the brand card) keeps its rotate. */
   .reveal {
     opacity: 0;
     translate: 0 28px;

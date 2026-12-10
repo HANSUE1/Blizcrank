@@ -259,12 +259,12 @@ async function init() {
   window.addEventListener("hashchange", () => followLink(location.hash));
 }
 
-// Parts of each homepage section fade in once, as they scroll into view. Only elements
+// Parts of each homepage section fade in as they scroll into view and fade out as they leave it. Only elements
 // present now are marked, so products drawn later by a filter or search show at once. The CSS animates only when motion is allowed.
 function revealOnScroll() {
   if (!("IntersectionObserver" in window)) return;
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+    for (const e of entries) e.target.classList.toggle("is-in", e.isIntersecting);
   }, { rootMargin: "0px 0px -8% 0px" });
   const groups = [".hero-copy > *", ".hero-stage", ".showcase-head", ".showcase .card", ".categories h2", ".cat-row",
     ".catalog-head", ".preorders-copy", ".preorders .card", ".tile", ".brand-card", ".signup-row > *", ".postcard"];
