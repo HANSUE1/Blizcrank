@@ -94,6 +94,7 @@ SCHEMA.md               the MongoDB collections
 - Checkout for signed-in customers only; orders show under Order history
 - Server-validated checkout: prices, shipping and stock are recomputed on the server; placing an order reserves stock, cancelling restores it
 - Admin panel with three screens: Orders (opens first, grouped by what to do next), Products and Customers and staff
+- An overview on the admin page: takings per day or week (collected and still to collect), units sold by category, and each figure against the previous span (7 days, 30 days or 12 weeks, Manila time)
 - Create, read, update and delete products on the admin page (saved to MongoDB)
 - Order management: tabs for to fulfil, shipped, delivered and closed, change order/payment/shipment status, add carrier and tracking, delete orders
 - User management: search, change roles, delete accounts (self-deletion and losing the last admin are blocked)
@@ -116,6 +117,7 @@ SCHEMA.md               the MongoDB collections
 | `POST /api/orders` | customer | checkout (sign-in required) |
 | `GET /api/orders/mine`, `GET /api/orders/:id` | owner | order history and detail |
 | `GET /api/orders`, `PATCH /api/orders/:id`, `DELETE /api/orders/:id` | admin | order management |
+| `GET /api/orders/stats?days=30` (7, 30 or 84) | admin | figures for the admin overview |
 | `GET /api/products`, `GET /api/products/:id` | public | catalog data |
 | `POST/PUT/DELETE /api/products...` | admin | product CRUD |
 | `GET/PATCH/DELETE /api/users...` | admin | user management |
