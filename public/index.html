@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blitzcrank — Gaming gear, in stock in Manila</title>
+  <meta name="description" content="Gaming laptops, graphics cards, peripherals and consoles, brand new with local warranty. Shipped from Manila and Cebu, cash on delivery." />
+  <meta name="theme-color" content="#080d19" />
+  <script>
+    // Shop links from before the landing page existed (/#product=…, /#account) still open the shop.
+    if (/^#(product|category|deals|preorders|account|cart|order-status|shipping)\b/.test(location.hash)) location.replace("/shop" + location.hash);
+    document.documentElement.classList.add("js");
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="landing.css" />
+  <link rel="icon" href="images/logo.svg" type="image/svg+xml" />
+</head>
+<body>
+  <a class="skip-link" href="#shelf">Skip to the shelf</a>
+
+  <!-- First screen: the shelf on an arc. The product in the middle is the real unit, with today's price and stock. -->
+  <header class="hero" id="hero" data-field="cream">
+    <div class="hero-bar">
+      <a class="wordmark" href="/" aria-label="Blitzcrank home"><img src="images/logo.svg" alt="" width="28" height="28" />blitzcrank</a>
+      <a class="btn hero-action" href="/shop">Shop all gear</a>
+    </div>
+
+    <div class="hero-copy">
+      <h1>Gaming gear, in stock in Manila</h1>
+      <p>Laptops, graphics cards, peripherals and consoles, brand new with local warranty. Pay cash when it arrives.</p>
+    </div>
+
+    <div class="arc-wrap">
+      <ul class="arc" id="arc" aria-label="Products on the shelf today" tabindex="0">
+        <li><a class="arc-item" href="/shop#product=sony-dualsense" data-field="mist"><img src="images/thumbs/sony-dualsense-1.webp" alt="DualSense wireless controller" width="720" height="637" /></a></li>
+        <li><a class="arc-item" href="/shop#product=msi-katana-15" data-field="steel"><img src="images/thumbs/msi-katana-15-1.webp" alt="MSI Katana 15 gaming laptop" width="720" height="470" /></a></li>
+        <li><a class="arc-item" href="/shop#product=pny-rtx-5060-ti" data-field="cream"><img src="images/thumbs/pny-rtx-5060-ti-1.webp" alt="PNY GeForce RTX 5060 Ti graphics card" width="720" height="480" /></a></li>
+      </ul>
+      <div class="arc-caption" aria-live="polite">
+        <p class="arc-name" id="arc-name">DualSense Wireless Controller</p>
+        <p class="arc-fact" id="arc-fact">Drag the shelf to see what else is in stock.</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- The same graphics card at three distances: the whole card, a fan, the fins. -->
+    <section class="closeup" id="closeup" aria-labelledby="closeup-title">
+      <div class="closeup-stage">
+        <h2 class="closeup-title" id="closeup-title"><span class="half-a">Brand new,</span> <span class="half-b">local warranty.</span></h2>
+        <figure class="closeup-frame" data-stage="1">
+          <img src="images/photos/pny-rtx-5060-ti-1.jpg" alt="PNY GeForce RTX 5060 Ti, two fans and the heatsink fins beneath them" width="1920" height="1280" loading="lazy" />
+        </figure>
+        <p class="closeup-caption">Every unit is factory sealed and carries the brand's official Philippine warranty. Nothing open-box, nothing refurbished.</p>
+      </div>
+      <div class="closeup-marks" aria-hidden="true"><span data-mark="1"></span><span data-mark="2"></span><span data-mark="3"></span></div>
+    </section>
+
+    <!-- What we carry, as a list; the photograph beside it follows the row you are on. -->
+    <section class="shelf" id="shelf" aria-labelledby="shelf-title">
+      <figure class="shelf-photo" data-field="cream" aria-hidden="true"><img id="shelf-img" src="images/thumbs/msi-katana-15-1.webp" alt="" width="720" height="470" loading="lazy" /></figure>
+      <div class="shelf-list">
+        <h2 id="shelf-title">What's on the shelf</h2>
+        <ul id="shelf-rows">
+          <li><a class="row" href="/shop#category=laptops"><span class="row-name">Laptops</span></a></li>
+          <li><a class="row" href="/shop#category=components"><span class="row-name">Components</span></a></li>
+          <li><a class="row" href="/shop#category=peripherals"><span class="row-name">Peripherals</span></a></li>
+          <li><a class="row" href="/shop#category=consoles"><span class="row-name">Consoles</span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- How an order goes, one verb per screen. -->
+    <section class="steps" aria-label="How ordering works">
+      <article class="step">
+        <img class="step-photo" src="images/maker/rog-strix-scar-16-1.webp" alt="ROG Strix Scar 16 laptop, lid half open, its light bar lit" width="3200" height="1800" loading="lazy" />
+        <div class="step-verb"><h2>Order</h2></div>
+        <p class="step-text">Pick from what is actually in stock and check out with a free account. The total you see already includes VAT and shipping.</p>
+      </article>
+      <article class="step">
+        <img class="step-photo" src="images/world/manila-jeepney.webp" alt="A jeepney on the Ayala–Makati loop in Manila, under the elevated walkways" width="1920" height="1280" loading="lazy" />
+        <div class="step-verb"><h2>Ship</h2></div>
+        <p class="step-text" id="ship-text">Packed in Manila or Cebu and handed to the courier. Metro Manila in 1–3 days, the rest of the country a few days more.</p>
+      </article>
+      <article class="step">
+        <img class="step-photo" src="images/world/peso-banknotes.webp" alt="Thousand-peso notes fanned out on a table" width="1080" height="1597" loading="lazy" />
+        <div class="step-verb"><h2>Pay</h2></div>
+        <p class="step-text">Pay the rider in cash when it arrives, or use GCash. With cash on delivery, nothing is paid until it is at your door.</p>
+      </article>
+    </section>
+
+    <!-- The controller from the hero comes back, turned over. -->
+    <section class="return" aria-labelledby="return-title">
+      <div class="return-object"><img src="images/photos/sony-dualsense-3.jpg" alt="DualSense controller in Midnight Black, seen from the back" width="1920" height="1393" loading="lazy" /></div>
+      <div class="return-text">
+        <h2 id="return-title">Pick yours off the shelf</h2>
+        <p id="return-count">Laptops, components, peripherals and consoles, with today's prices and the units we actually have.</p>
+        <p class="return-fact" id="return-fact">Cash on delivery, nationwide</p>
+        <a class="btn btn-dark" href="/shop">Shop all gear</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="postcard">
+      <div class="postcard-message">
+        <p class="postcard-signoff">Salamat po.</p>
+        <p>Blitzcrank ships gaming gear from Manila and Cebu to the whole country. Questions about an order? Sign in and open Order history.</p>
+      </div>
+      <div class="postcard-address">
+        <img class="stamp" src="images/thumbs/razer-kraken-v4-1.webp" alt="" width="88" height="117" loading="lazy" />
+        <nav aria-label="Shop">
+          <a href="/shop">Shop all gear</a>
+          <a href="/shop#order-status">Track an order</a>
+          <a href="/shop#shipping">Shipping and rates</a>
+          <a href="/shop#account">Sign in</a>
+        </nav>
+      </div>
+      <p class="imprint">© <span id="year">2026</span> Blitzcrank. Prices in pesos, VAT included.
+        Photos: <a href="https://commons.wikimedia.org/w/index.php?curid=114477545">jeepney</a> by Vyacheslav Argenberg and
+        <a href="https://commons.wikimedia.org/w/index.php?curid=194406170">peso notes</a> by Ninix8 (CC BY 4.0);
+        <a href="https://commons.wikimedia.org/wiki/File:Nvidia_GeForce_RTX_5060_Ti_16GB,_PNY_Overclocked_Dual_Fan,_front.jpg">graphics card</a> by FreeMediaKid! and
+        <a href="https://commons.wikimedia.org/wiki/File:Playstation_5_DualSense_controller_in_Midnight_Black,_2026-02-07_(rear).jpg">controller</a> by Chris Woodrich (CC BY-SA 4.0), via Wikimedia Commons.
+        Other product photos from their makers and Wikimedia Commons, credited in the shop.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/landing.js"></script>
+</body>
+</html>

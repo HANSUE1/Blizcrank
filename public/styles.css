@@ -71,7 +71,7 @@ input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: var(--gold); color: var(--on-gold); }
 :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
 /* On gold and light surfaces the gold ring disappears, so it turns dark there. */
-:is(.hero-stage, .signup-main, .tile-gold, .tile-photo, .brand-card, .postcard, .toast, .ship-hint, .pd-media,
+:is(.signup-main, .tile-gold, .tile-photo, .brand-card, .postcard, .toast, .ship-hint, .pd-media,
   .field-cream, .field-mist, .field-steel) :focus-visible { outline-color: var(--on-gold); }
 [aria-busy="true"] { cursor: progress; }
 
@@ -257,19 +257,10 @@ main { display: block; }
 .lead { margin-top: 36px; font-size: var(--t-lead); line-height: 1.5; color: var(--ink); max-width: 34ch; }
 .hero-actions { margin-top: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 20px 32px; }
 
-.hero-stage {
-  position: relative;
-  background: var(--gold);
-  border-radius: var(--radius);
-  padding: clamp(20px, 3vw, 40px);
-  padding-bottom: clamp(76px, 7vw, 96px);
-}
+.hero-stage { position: relative; }
 .specimen {
-  border-radius: var(--radius-sm);
   color: var(--print);
   overflow: hidden;
-  --tilt: -1.5deg;
-  transform: rotate(var(--tilt));
   touch-action: pan-y; /* sideways swipes step the specimen */
 }
 .specimen:is(.field-navy, .field-black) { color: var(--ink); }
@@ -289,12 +280,14 @@ main { display: block; }
 .specimen-price { font-size: var(--t-lead); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .specimen-price s { font-size: var(--t-small); opacity: 0.6; }
 .specimen-stock { grid-column: 1 / -1; font-size: var(--t-small); opacity: 0.8; }
+/* the arrows sit on the specimen's own field, at the caption's right */
 .specimen-controls {
-  position: absolute; right: clamp(20px, 3vw, 40px); bottom: clamp(18px, 2vw, 26px);
+  position: absolute; right: clamp(18px, 2.4vw, 28px); bottom: 22px;
   display: flex; gap: 10px;
 }
-.specimen-controls .icon-btn { background: var(--on-gold); color: var(--gold-bright); }
+.specimen-controls .icon-btn { background: var(--print); color: var(--ink); }
 .specimen-controls .icon-btn:hover { background: #2a2010; }
+.specimen-caption { padding-right: 140px; }
 
 /* ---- product cards ------------------------------------------------------------------- */
 
@@ -866,7 +859,7 @@ fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
   .nav-aux { display: none; }
   .mosaic {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "head head" "photo photo" "figure gold" "list list" "notes notes";
+    grid-template-areas: "head head" "figure photo" "gold photo" "list list" "notes notes";
   }
   .tile-photo { min-height: 360px; }
 }
@@ -908,8 +901,6 @@ fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
   .action { padding: 0 10px; }
   .action-label { display: none; }
   .header-actions { gap: 0; }
-  .hero-stage { padding: 16px 16px 72px; }
-  .specimen { --tilt: -1deg; }
   .specimen-caption { grid-template-columns: 1fr; }
   .showcase-head { grid-template-columns: 1fr; }
   .showcase .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 12px; }
@@ -1029,7 +1020,7 @@ html.xmas .site-header::after {
   }
   .specimen.is-dealt { animation: deal 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
   @keyframes deal {
-    from { opacity: 0; transform: translateX(var(--from, 48px)) rotate(4deg); }
-    to { opacity: 1; transform: rotate(var(--tilt)); }
+    from { opacity: 0; transform: translateX(var(--from, 48px)); }
+    to { opacity: 1; transform: none; }
   }
 }

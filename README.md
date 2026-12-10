@@ -53,15 +53,16 @@ Accounts, orders and the catalog live in MongoDB. Each signed-in account has its
 
    Change these passwords before going live.
 
-Then open http://localhost:3000 for the store, or http://localhost:3000/admin/ to manage the shop. A static file server alone will not work, because the page
+Then open http://localhost:3000 for the landing page, http://localhost:3000/shop for the store, or http://localhost:3000/admin/ to manage the shop. A static file server alone will not work, because the page
 loads its catalog from `/api/catalog`.
 
 ## Project layout
 
 ```
 public/                 the storefront, served as-is (nothing else is public)
-  index.html            the page
-  styles.css            all styles
+  index.html            the landing page at / (landing.css, js/landing.js); old /#product=… links forward to /shop
+  shop.html             the store, served at /shop
+  styles.css            the store's styles
   images/               product photos
   js/main.js            entry point: loads catalog, wires links, search, filters, header counters
   js/store.js           shared state (products, cart, wishlist, session) + client-side actions

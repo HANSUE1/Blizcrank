@@ -85,6 +85,8 @@ export function renderSpecimen() {
     .sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 8);
   shown = Math.max(0, specimens.findIndex((p) => p.slug === current));
   document.querySelector(".specimen-controls").hidden = specimens.length < 2;
+  const inStock = state.products.filter((p) => p.inStock && !p.isPreorder).length;
+  if (inStock) document.getElementById("hero-count").textContent = `${inStock} products, every one in stock in Manila or Cebu`;
   drawSpecimen();
 }
 
