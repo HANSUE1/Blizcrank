@@ -25,7 +25,8 @@ test("only storefront files are public; admin APIs need a session", async () => 
   const { port } = server.address();
   const json = { "Content-Type": "application/json" };
   try {
-    for (const p of ["/", "/index.html", "/styles.css", "/js/main.js?v=3"]) assert.equal(await status(port, p), 200, p);
+    for (const p of ["/", "/index.html", "/shop", "/shop?q=1", "/styles.css", "/landing.css", "/js/main.js?v=3", "/js/landing.js"]) assert.equal(await status(port, p), 200, p);
+    assert.equal(await status(port, "/shop/"), 301); // its relative paths only resolve without the slash
     for (const p of ["/.env", "/../.env", "/js/../.env", "/js/../../.env", "/js/..%2f..%2f.env", "/js/%2e%2e/%2e%2e/.env", "/js/..%5c..%5c.env",
       "/admin/../../.env", "/server.js", "/package.json", "/db/index.js", "/controllers/productController.js", "/admin/src/App.jsx", "/.git/config",
       "/server/server.js", "/server/data/catalog.json", "/js/catalog.json", "/public/index.html", "/tests/server.test.js"]) {
