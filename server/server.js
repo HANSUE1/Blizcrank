@@ -35,6 +35,12 @@ app.use("/api/users", userRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 
 // The storefront is everything in public/ and nothing else, so server code and .env are never reachable.
+// "/" is the landing page (public/index.html); the shop is public/shop.html at "/shop". The shop loads its files by
+// relative path, so "/shop/" is sent to "/shop" where those paths resolve.
+app.get("/shop", (req, res) => {
+  if (req.path !== "/shop") return res.redirect(301, "/shop" + req.url.slice(req.path.length));
+  res.sendFile(join(PUBLIC, "shop.html"));
+});
 app.use("/images", express.static(join(PUBLIC, "images"), { maxAge: "1d" }));
 app.use(express.static(PUBLIC));
 // The admin app is served to admins only; anyone else goes to the store's sign-in. Every admin API checks the role again.
