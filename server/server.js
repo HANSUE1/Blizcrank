@@ -45,7 +45,7 @@ app.use("/images", express.static(join(PUBLIC, "images"), { maxAge: "1d" }));
 app.use(express.static(PUBLIC));
 // The admin app is served to admins only; anyone else goes to the store's sign-in. Every admin API checks the role again.
 app.use("/admin", attachUser(models), (req, res, next) => {
-  if (req.user?.role !== "admin") return res.redirect(302, "/#account");
+  if (req.user?.role !== "admin") return res.redirect(302, "/shop#account");
   res.set("Cache-Control", "no-store"); // never let a browser cache show it to the next person
   next();
 }, express.static(join(ROOT, "admin/dist")));

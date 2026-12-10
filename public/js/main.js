@@ -39,7 +39,6 @@ function followLink(link) {
   if (!link) return false;
   const [key, value] = link.replace(/^#/, "").split("=");
   if (key === "category") browseAndScroll({ filter: value || "all" });
-  else if (key === "home") { browse(); window.scrollTo({ top: 0, behavior: "instant" }); }
   else if (key === "deals" || key === "preorders") browseAndScroll({ filter: key });
   else if (key === "product") openProduct(value);
   else if (key === "order-status") openOrderLookup();

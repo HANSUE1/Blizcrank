@@ -26,7 +26,7 @@ test("the order email lists the order, totals, payment and address in both versi
     assert.match(part, /16GB \/ 512GB/);
   }
   assert.doesNotMatch(text, /Standard/); // the default variant name is noise
-  assert.match(html, /href="https:\/\/shop\.example\/#account"/);
+  assert.match(html, /href="https:\/\/shop\.example\/shop#account"/);
 });
 
 test("the order email escapes what shoppers and admins typed", () => {

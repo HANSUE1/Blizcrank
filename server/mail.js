@@ -54,7 +54,7 @@ export function orderConfirmationText(order, { storeUrl = "" } = {}) {
     `Ship to:`,
     ...addressLines(order.shippingAddress),
     ``,
-    `Track your order: sign in with this email address and open Order history${storeUrl ? ` at ${storeUrl}/#account` : ""}.`,
+    `Track your order: sign in with this email address and open Order history${storeUrl ? ` at ${storeUrl}/shop#account` : ""}.`,
     ``,
     `Blitzcrank`,
   ].join("\n");
@@ -82,7 +82,7 @@ export function orderConfirmationHTML(order, { storeUrl = "" } = {}) {
     </tr>`).join("");
   const button = storeUrl ? `
     <tr><td style="padding:8px 32px 28px;">
-      <a href="${esc(storeUrl)}/#account" style="${font}display:inline-block;background:#e0a93f;color:#17110a;font-weight:700;font-size:16px;text-decoration:none;padding:13px 26px;border-radius:8px;">View your order</a>
+      <a href="${esc(storeUrl)}/shop#account" style="${font}display:inline-block;background:#e0a93f;color:#17110a;font-weight:700;font-size:16px;text-decoration:none;padding:13px 26px;border-radius:8px;">View your order</a>
     </td></tr>` : "";
 
   return `<!doctype html>

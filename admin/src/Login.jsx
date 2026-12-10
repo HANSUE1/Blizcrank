@@ -40,7 +40,7 @@ export default function Login({ onLogin }) {
         </label>
         <p role="alert" className="notice bad">{error}</p>
         <button type="submit" className="btn primary" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
-        <p className="muted"><a href="/">Back to the store</a></p>
+        <p className="muted"><a href="/shop">Back to the store</a></p>
       </form>
     </main>
   );

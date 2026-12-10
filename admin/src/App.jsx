@@ -71,7 +71,7 @@ export default function App() {
             <p>{[me.firstName, me.lastName].filter(Boolean).join(" ") || me.email}</p>
             <p className="faint">{me.email}</p>
           </div>
-          <a href="/" aria-label="View store"><Icon name="store" /><span className="label">View store</span></a>
+          <a href="/shop" aria-label="View store"><Icon name="store" /><span className="label">View store</span></a>
           <button type="button" onClick={signOut} aria-label="Sign out"><Icon name="exit" /><span className="label">Sign out</span></button>
         </div>
       </aside>

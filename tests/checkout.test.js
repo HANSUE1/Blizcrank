@@ -291,7 +291,7 @@ test("the admin page is served to admins only", { skip }, async () => {
   };
   for (const cookie of [null, "bz_session=forged", await signIn("shopper-page@example.com", "shopper-pass"), await signIn("student-page@example.com", "student-pass", "student")]) {
     const res = await page(cookie);
-    assert.deepEqual([res.status, res.headers.get("location")], [302, "/#account"], String(cookie));
+    assert.deepEqual([res.status, res.headers.get("location")], [302, "/shop#account"], String(cookie));
   }
   const admin = await page(await signIn("page-admin@example.com", "admin-pass-1", "admin"));
   assert.deepEqual([admin.status, admin.headers.get("cache-control")], [200, "no-store"]);
